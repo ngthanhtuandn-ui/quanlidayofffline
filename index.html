@@ -3,436 +3,564 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Quản Lý Lán Trại & Nhật Ký Công Việc</title>
-  <meta name="theme-color" content="#1e3a8a">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-
-  <!-- LIÊN KẾT PWA MANIFEST -->
-  <link rel="manifest" href="./manifest.json">
-
-  <!-- LƯU Ý: Các thư viện dưới đây tải từ CDN; bản HTML chưa hoàn toàn offline nếu chưa lưu thư viện cục bộ. -->
-  <!-- THƯ VIỆN BÊN NGOÀI -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-
+  <title>Quản Lý Lán Trại</title>
+  <meta name="theme-color" content="#0f4c81">
+  <script src="./xlsx.full.min.js" onerror="loadScriptFallback('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js')"></script>
+  <script src="./jsQR.min.js" onerror="loadScriptFallback('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js')"></script>
+  <script>
+    function loadScriptFallback(src) {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      document.head.appendChild(s);
+    }
+  </script>
   <style>
     :root {
-      --bg: #f8fafc;
-      --card-bg: #ffffff;
-      --primary: #2563eb;
-      --primary-dark: #1d4ed8;
-      --navy: #0f172a;
-      --border: #e2e8f0;
-      --red: #ef4444;
-      --green: #10b981;
-      --amber: #f59e0b;
-      --journal-bg: #fefce8;
-      --journal-border: #fef08a;
-      --journal-title: #854d0e;
-      --shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-      --radius: 8px;
+      --primary: #1d4ed8;
+      --navy: #0f294a;
+      --border: #cbd5e1;
+      --red: #dc2626;
+      --green: #16a34a;
+      --pink-dark: #db2777;
+      --gray-lock: #475569;
+      --warning-amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      min-height: 100vh;
+      color: #0f172a;
+      padding: 8px 12px 76px;
+      font-size: 12px;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.22), transparent 42%),
+        radial-gradient(circle at 88% 8%, rgba(52, 211, 153, 0.16), transparent 38%),
+        linear-gradient(180deg, #e8f1fb 0%, #f4f8fc 42%, #eef4f9 100%);
+      background-attachment: fixed;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { background: var(--bg); color: #1e293b; padding: 6px 8px 76px; font-size: 12.5px; min-height: 100vh; }
-
-    /* BANNER THỜI TIẾT DỰ BÁO */
-    .welcome-banner {
-      background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 100%);
-      border: 1px solid #86efac;
-      border-radius: var(--radius);
-      padding: 6px 10px;
-      margin-bottom: 6px;
+    /* Banner lời chào & ngày tháng (mẫu) */
+    .greeting-banner {
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
-      transition: background 0.3s;
+      background: linear-gradient(90deg, #effdf3 0%, #f4fdf7 60%, #ecfdf5 100%);
+      border: 1.5px solid #86efac;
+      border-radius: 14px;
+      padding: 10px 16px;
+      margin-bottom: 8px;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.08);
     }
-    .welcome-banner.night-mode {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      border-color: #334155;
+    .greeting-banner.night {
+      background: linear-gradient(90deg, #0f294a 0%, #1e3a5f 100%);
+      border-color: #38bdf8;
     }
-    .welcome-banner.night-mode .greeting { color: #38bdf8; }
-    .welcome-banner.night-mode .date-str { color: #94a3b8; }
-
-    .weather-widget-box {
-      width: 40px; height: 40px; min-width: 40px;
-      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    .greeting-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .weather-anim-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid #86efac;
+      cursor: pointer;
       user-select: none;
     }
-
-    /* HIỆU ỨNG THỜI TIẾT ĐỘNG */
-    .sun-rays { animation: rotateRays 14s linear infinite; transform-origin: 24px 24px; }
-    @keyframes rotateRays { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-    .cloud-float { animation: floatCloud 3s ease-in-out infinite alternate; }
-    @keyframes floatCloud { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
-
-    .rain-drop { animation: fallDrop 0.8s linear infinite; }
-    .rain-drop:nth-child(2) { animation-delay: 0.25s; }
-    .rain-drop:nth-child(3) { animation-delay: 0.5s; }
-    @keyframes fallDrop { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
-
-    .star-twinkle { animation: twinkle 1.8s ease-in-out infinite alternate; }
-    .star-twinkle:nth-child(2) { animation-delay: 0.7s; }
-    @keyframes twinkle { 0% { opacity: 0.2; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1.15); } }
-
-    .welcome-banner .greeting { font-size: 0.88rem; font-weight: 800; color: #166534; }
-    .welcome-banner .date-str { font-size: 0.72rem; font-weight: 600; color: #0369a1; margin-top: 1px; }
-
-    /* HEADER & NÚT BẤM */
-    header { 
-      background: var(--card-bg); padding: 7px 9px; border-radius: var(--radius);
-      box-shadow: var(--shadow); border: 1px solid var(--border); margin-bottom: 6px;
+    .greeting-weather-icon {
+      font-size: 1.65rem;
+      line-height: 1;
+      display: inline-block;
+      transform-origin: center;
     }
-    .brand-title { display: flex; align-items: center; gap: 5px; font-size: 0.96rem; font-weight: 800; color: #1e3a8a; margin-bottom: 6px; }
-
-    .header-actions-row {
-      display: flex; align-items: center; gap: 4px; overflow-x: auto;
-      white-space: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px;
+    .greeting-weather-icon.period-morning { animation: sunFloat 3.6s ease-in-out infinite; }
+    .greeting-weather-icon.period-noon { animation: sunPulse 2.4s ease-in-out infinite; }
+    .greeting-weather-icon.period-afternoon { animation: cloudDrift 3.8s ease-in-out infinite; }
+    .greeting-weather-icon.period-night { animation: moonGlow 3.2s ease-in-out infinite; }
+    .weather-period-badge {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #fef9c3;
+      color: #854d0e;
+      border: 1px solid #fde047;
     }
-    .header-actions-row::-webkit-scrollbar { display: none; }
-
-    .btn { 
-      padding: 5px 8px; border-radius: 5px; border: none; font-size: 0.72rem; 
-      cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; 
-      justify-content: center; gap: 3px; flex-shrink: 0; touch-action: manipulation;
+    @keyframes sunFloat {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(12deg); }
     }
-    .btn:active { transform: scale(0.96); }
-    .btn-drive { background: #0284c7; color: white; }
-    .btn-journal { background: #eab308; color: #713f12; }
-    .btn-row { background: #0f766e; color: white; }
-    .btn-backup { background: #475569; color: white; }
-    .btn-restore { background: #d97706; color: white; }
-    .btn-danger { background: var(--red); color: white; }
-    .btn-scan { background: var(--green); color: white; }
-
-    /* DASHBOARD */
-    .dashboard-container { 
-      display: flex; gap: 5px; margin-bottom: 6px; overflow-x: auto; 
-      -webkit-overflow-scrolling: touch; padding-bottom: 3px; scrollbar-width: none;
+    @keyframes sunPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.14) rotate(18deg); }
     }
-    .dashboard-container::-webkit-scrollbar { display: none; }
-    .kpi-chip { 
-      background: var(--card-bg); padding: 5px 8px; border-radius: 6px; 
-      border: 1px solid var(--border); box-shadow: var(--shadow); text-align: center; 
-      white-space: nowrap; min-width: 76px; flex: 1; flex-shrink: 0;
+    @keyframes cloudDrift {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(4px); }
+    }
+    @keyframes moonGlow {
+      0%, 100% { transform: scale(1) rotate(-6deg); filter: drop-shadow(0 0 2px rgba(250,204,21,0.5)); }
+      50% { transform: scale(1.08) rotate(6deg); filter: drop-shadow(0 0 8px rgba(250,204,21,0.9)); }
+    }
+    .greeting-text-group { display: flex; flex-direction: column; gap: 2px; }
+    .greeting-title {
+      font-size: 1.18rem;
+      font-weight: 900;
+      color: #15803d;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+    .greeting-banner.night .greeting-title { color: #86efac; }
+    .greeting-subtitle {
+      font-size: 0.78rem;
+      font-style: italic;
+      font-weight: 600;
+      color: #fef08a;
+      text-shadow: 0 1px 1px rgba(15, 23, 42, 0.25);
+      line-height: 1.25;
+    }
+    .greeting-banner.night .greeting-subtitle { color: #fde047; }
+    .greeting-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+    }
+    .greeting-banner.night .greeting-right { color: #e2e8f0; }
+    .greeting-weather-pill {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #86efac;
+      color: #0f294a;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Banner tiêu đề LÁN TRẠI NỘI BỘ */
+    header.camp-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #ffffff;
+      padding: 10px 16px;
+      border-radius: 14px;
+      border: 1.5px solid #dbeafe;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+      margin-bottom: 8px;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 1.28rem;
+      font-weight: 900;
+      color: #1e3a8a;
+      letter-spacing: -0.01em;
+    }
+    .camp-icon { font-size: 1.35rem; line-height: 1; }
+    .capacity-info {
+      font-size: 0.76rem;
+      color: #1e3a8a;
+      font-weight: 700;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .dashboard-container { display: flex; justify-content: flex-start; margin-bottom: 8px; overflow-x: auto; }
+    .compact-dashboard { display: inline-flex; gap: 5px; }
+    .kpi-chip {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      text-align: center;
+      white-space: nowrap;
+      min-width: 84px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     .kpi-chip .lbl { font-size: 0.58rem; color: #64748b; text-transform: uppercase; font-weight: 700; }
-    .kpi-chip .val { font-size: 0.88rem; font-weight: 800; margin-top: 1px; color: var(--navy); }
+    .kpi-chip .val { font-size: 0.86rem; font-weight: 800; margin-top: 1px; }
 
-    #absenceAlertBar {
-      display: none; background: #fee2e2; border: 1px solid #f87171; border-radius: var(--radius);
-      padding: 6px 8px; margin-bottom: 6px; font-size: 0.72rem; color: #991b1b;
+    .toolbar-container { display: flex; justify-content: flex-start; margin-bottom: 8px; }
+    .compact-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      width: 100%;
+    }
+    .compact-toolbar input, .compact-toolbar select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 0.78rem; background: #fff; }
+    .compact-toolbar input#mainSearch { min-width: 200px; flex: 1; }
+
+    .btn { padding: 6px 10px; border-radius: 6px; border: none; font-size: 0.76rem; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+    .btn-scan { background: var(--green); color: white; }
+    .btn-import { background: #d97706; color: white; }
+    .btn-export { background: #334155; color: white; }
+    .btn-layout { background: #1d4ed8; color: white; }
+
+    .row-section {
+      margin-bottom: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 9px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .row-header {
+      background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);
+      border-bottom: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .row-header-title { font-weight: 800; color: var(--navy); font-size: 0.84rem; display: flex; align-items: center; gap: 6px; }
+    .row-header-meta { font-size: 0.7rem; color: #475569; font-weight: 600; }
+
+    /* Tối ưu 10 phòng trên cùng 1 hàng trên màn hình rộng */
+    .room-grid {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: 5px;
+      padding: 7px;
+    }
+    @media (max-width: 1200px) {
+      .room-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    @media (max-width: 700px) {
+      .room-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
     }
 
-    /* TOOLBAR */
-    .compact-toolbar { 
-      display: flex; flex-wrap: wrap; gap: 4px; align-items: center; 
-      background: var(--card-bg); padding: 5px 7px; border-radius: var(--radius); 
-      border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 6px;
+    .room-card {
+      padding: 6px 7px;
+      border-radius: 6px;
+      border: 1.5px solid #cbd5e1;
+      cursor: pointer;
+      position: relative;
+      background: #ffffff;
+      transition: transform 0.08s, box-shadow 0.12s;
+      user-select: none;
+      min-width: 0;
     }
-    .compact-toolbar input, .compact-toolbar select { 
-      padding: 5px 7px; border: 1px solid var(--border); border-radius: 5px; 
-      font-size: 0.76rem; background: #ffffff; color: var(--navy); outline: none;
-    }
-    .compact-toolbar input#mainSearch { flex: 2; min-width: 130px; }
-    .compact-toolbar select { flex: 1; }
+    .room-card:hover { box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09); }
+    .room-card:active { transform: scale(0.98); }
 
-    /* LƯỚI PHÒNG */
-    .room-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; min-height: 250px; }
-    .room-card { 
-      padding: 7px 8px; border-radius: var(--radius); border: 1.5px solid var(--border); cursor: pointer; 
-      position: relative; background: var(--card-bg); box-shadow: var(--shadow);
-      display: flex; flex-direction: column; justify-content: space-between; user-select: none;
-    }
-    .room-card:active { transform: scale(0.97); }
-    
-    .status-white { background: #ffffff; border-color: #e2e8f0; }
+    .status-white { background: #ffffff; border-color: #cbd5e1; }
     .status-occupied { background: #f0fdf4; border-color: #86efac; color: #166534; }
-    .status-occupied .room-title { color: #15803d !important; font-weight: 800; }
-    .status-pink { background: #ecfdf5; border-color: #10b981; }
-    .status-full { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
-    .status-full .room-title { color: #dc2626 !important; font-weight: 800; }
-    .status-lock { background: #475569; color: #ffffff; border-color: #334155; }
+    .status-occupied .room-title { color: #16a34a !important; font-weight: 800; }
+    .status-pink { background: #ecfdf5; border-color: #16a34a; color: #166534; }
+    .status-pink .room-title { color: #15803d !important; font-weight: 800; }
+    .status-full { background: #fef2f2; border-color: var(--red); color: #991b1b; }
+    .status-full .room-title { color: var(--red) !important; font-weight: 800; }
+    .status-lock { background: var(--gray-lock); color: #ffffff; border-color: #334155; }
 
-    .badge-tag { font-size: 0.62rem; padding: 1px 4px; border-radius: 3px; background: rgba(0,0,0,0.06); font-weight: 800; }
-    .progress-bar-bg { width: 100%; height: 4px; background: #e2e8f0; border-radius: 2px; margin: 4px 0 2px; overflow: hidden; }
-    .progress-bar-fill { height: 100%; background: var(--green); border-radius: 2px; }
-    .progress-bar-fill.full { background: var(--red); }
+    .female-row { color: var(--red) !important; font-weight: bold; }
+    .badge-tag { font-size: 0.58rem; padding: 1px 4px; border-radius: 3px; background: #e2e8f0; color: #0f172a; font-weight: 700; white-space: nowrap; }
 
-    .room-absent-alert { background: #fee2e2; color: #dc2626; border: 1px solid #f87171; border-radius: 3px; padding: 1px 3px; font-size: 0.6rem; font-weight: 700; margin-top: 2px; }
-    .room-dirty-alert { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; border-radius: 3px; padding: 1px 3px; font-size: 0.6rem; font-weight: 700; margin-top: 2px; }
-    .room-custom-note { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; border-radius: 3px; padding: 1px 3px; font-size: 0.6rem; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .room-absent-alert { background: #fee2e2; color: #dc2626; border: 1px solid #f87171; border-radius: 3px; padding: 1px 3px; font-size: 0.56rem; font-weight: bold; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .room-dirty-alert { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; border-radius: 3px; padding: 1px 3px; font-size: 0.56rem; font-weight: bold; margin-top: 2px; }
+    .room-custom-note { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; border-radius: 3px; padding: 1px 3px; font-size: 0.56rem; font-weight: bold; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* MODAL */
-    .modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px); z-index: 9999; justify-content: center; align-items: center; padding: 6px; }
-    .modal-content { background: white; border-radius: 10px; max-width: 680px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 12px; }
-    
-    .form-row { display: flex; gap: 5px; margin-bottom: 5px; }
-    .form-row .col { flex: 1; }
-    .form-row label { display: block; font-size: 0.68rem; font-weight: 700; margin-bottom: 2px; color: #475569; }
-    .form-row input, .form-row select, .form-row textarea { width: 100%; padding: 5px 7px; border: 1px solid var(--border); border-radius: 5px; font-size: 0.78rem; }
+    .fault-tags-container { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+    .tag-btn { padding: 4px 8px; font-size: 0.7rem; border-radius: 4px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; cursor: pointer; }
+    .tag-btn.active { background: #ef4444; border-color: #b91c1c; color: white; font-weight: bold; }
+    .tag-btn-warning.active { background: #d97706 !important; border-color: #b45309 !important; color: white !important; font-weight: bold; }
 
-    .table-container { width: 100%; overflow-x: auto; margin-top: 5px; border: 1px solid var(--border); border-radius: 5px; }
-    table.data-table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
-    table.data-table th, table.data-table td { border: 1px solid var(--border); padding: 6px 4px; text-align: left; }
-    table.data-table th { background: #f8fafc; font-weight: 700; color: #475569; white-space: nowrap; }
-
-    .journal-box { background: var(--journal-bg); border: 1.5px solid var(--journal-border); border-radius: 10px; padding: 12px; }
-    .journal-title { color: var(--journal-title); font-size: 0.98rem; font-weight: 800; display: flex; align-items: center; gap: 5px; }
-
-    /* THANH ĐIỀU HƯỚNG DƯỚI CÙNG */
-    .mobile-quickbar { 
-      position: fixed; left: 5px; right: 5px; bottom: 5px; z-index: 500; 
-      background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px);
-      border: 1px solid var(--border); border-radius: 10px;
-      display: flex; gap: 3px; padding: 4px; box-shadow: 0 6px 18px rgba(0,0,0,0.1); 
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+      z-index: 9999 !important; justify-content: center; align-items: center; padding: 8px;
     }
-    .mobile-quickbar button { flex: 1; min-height: 40px; border: none; border-radius: 6px; font-weight: 800; font-size: 0.7rem; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-    .mobile-quickbar .journal { background: #eab308; color: #713f12; }
-    .mobile-quickbar .scan { background: var(--green); }
-    .mobile-quickbar .import { background: var(--amber); }
-    .mobile-quickbar .export { background: #334155; }
-    .mobile-quickbar .retired { background: #7c3aed; }
+    #transferModal, #roomNoteModal { z-index: 10001 !important; background: rgba(15, 23, 42, 0.85) !important; }
 
-    /* CAMERA & SCANNER */
-    .camera-wrapper { 
-      position: relative; width: 100%; height: 260px; background: #000; 
-      border-radius: 8px; overflow: hidden; display: flex; justify-content: center; align-items: center; margin-bottom: 6px; 
+    .modal-content {
+      background: white; border-radius: 8px; max-width: 800px; width: 100%;
+      max-height: 94vh; overflow-y: auto; padding: 14px;
+    }
+
+    .form-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .form-row .col { flex: 1; min-width: 130px; }
+    .form-row label { display: block; font-size: 0.7rem; font-weight: 700; margin-bottom: 3px; color: #334155; }
+    .form-row input, .form-row select, .form-row textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.82rem; }
+
+    .table-container { width: 100%; overflow-x: auto; margin-top: 6px; border: 1px solid var(--border); border-radius: 4px; }
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+    table.data-table th, table.data-table td { border: 1px solid var(--border); padding: 5px; text-align: left; vertical-align: middle; }
+    table.data-table th { background: #f1f5f9; white-space: nowrap; }
+
+    .att-box { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+    .att-badge { padding: 2px 5px; border-radius: 3px; font-size: 0.65rem; font-weight: bold; border: 1px solid var(--border); white-space: nowrap; }
+    .att-none { background: #f1f5f9; color: #64748b; }
+    .att-present { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .att-absent { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .btn-att-action { padding: 2px 5px; border-radius: 3px; border: none; font-size: 0.65rem; cursor: pointer; font-weight: bold; color: white; }
+    .btn-att-yes { background: #16a34a; }
+    .btn-att-no { background: #dc2626; }
+    .btn-att-reset { background: #94a3b8; }
+
+    .admin-feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+
+    .camera-wrapper {
+      position: relative; width: 100%; height: 260px; background: #000; border-radius: 8px; overflow: hidden;
+      display: flex; justify-content: center; align-items: center;
     }
     #camVideo { width: 100%; height: 100%; object-fit: cover; }
-    .scan-guide-box-rect { 
-      position: absolute; width: 270px; height: 170px; border: 2.5px solid #22c55e; 
-      border-radius: 8px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.52); pointer-events: none; 
-    }
-    .scan-guide-box-rect::after {
-      content: "ĐẶT MÃ QR HOẶC 3 DÒNG MÃ VẠCH VÀO KHUNG";
-      position: absolute; bottom: -20px; left: -30px; right: -30px;
-      color: #22c55e; font-size: 8.5px; font-weight: 800; text-align: center;
+    .scan-guide-box {
+      position: absolute; width: 86%; aspect-ratio: 1.586 / 1; max-height: 200px;
+      border: 3px solid #22c55e; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.48); pointer-events: none;
     }
 
-    /* MÀN HÌNH KHÓA XÁC THỰC */
-    #lockScreen { position: fixed; inset: 0; background: #0f172a; z-index: 999999; display: flex; justify-content: center; align-items: center; padding: 10px; }
-    .lock-box { background: white; border-radius: 12px; max-width: 360px; width: 100%; padding: 22px 16px; text-align: center; box-shadow: 0 14px 30px rgba(0,0,0,0.5); }
+    #offlineToast {
+      position: fixed; right: 14px; bottom: 64px; z-index: 20000;
+      background: #0f172a; color: #f8fafc; padding: 7px 12px; border-radius: 6px;
+      font-size: 0.76rem; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+      opacity: 0; transform: translateY(8px); transition: opacity 0.18s, transform 0.18s;
+      pointer-events: none;
+    }
+    #offlineToast.show { opacity: 1; transform: translateY(0); }
+
+    .mobile-quickbar {
+      display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 500;
+      background: #fff; border-top: 1px solid #cbd5e1; padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); gap: 5px;
+    }
+    body.modal-open .mobile-quickbar { display: none !important; }
+
+    @media (max-width: 700px) {
+      body { padding: 4px 6px 72px; font-size: 13px; }
+      .compact-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+      .compact-toolbar input#mainSearch { grid-column: 1 / -1; min-height: 38px; }
+      .admin-feature-grid { grid-template-columns: repeat(2, 1fr); }
+      .mobile-quickbar { display: flex; }
+      .mobile-quickbar button { flex: 1; min-height: 44px; border: 0; border-radius: 8px; font-weight: 800; font-size: 0.72rem; color: #fff; }
+      .mobile-quickbar .scan { background: #16a34a; }
+      .mobile-quickbar .search { background: #1d4ed8; }
+      .mobile-quickbar .import { background: #d97706; }
+      .mobile-quickbar .layout { background: #475569; }
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      .no-print { display: none !important; }
+      #printableArea, #printableArea * { visibility: visible; }
+      #printableArea { position: absolute; left: 0; top: 0; width: 100%; display: block !important; padding: 15px; }
+    }
   </style>
 </head>
 <body>
+  <div id="offlineToast"></div>
 
-  <!-- MÀN HÌNH XÁC THỰC THIẾT BỊ -->
-  <div id="lockScreen" style="display: flex;">
-    <div class="lock-box">
-      <div style="font-size: 2.3rem; margin-bottom: 4px;">🔒</div>
-      <h3 style="color: var(--navy); margin-bottom: 4px;">XÁC THỰC THIẾT BỊ</h3>
-      <p style="font-size: 0.76rem; color: #64748b; margin-bottom: 8px;">Cung cấp mã dưới đây cho Quản trị viên để nhận mã phê duyệt:</p>
-      <div style="background: #f1f5f9; border: 1.5px dashed #94a3b8; border-radius: 6px; padding: 8px; font-size: 1.15rem; font-weight: 900; letter-spacing: 2px; color: var(--primary); margin-bottom: 10px;" id="dispDeviceId">...</div>
-      <input type="text" id="txtLicenseKey" placeholder="Nhập mã 6 chữ số" style="width: 100%; padding: 9px; font-size: 1rem; text-align: center; font-weight: bold; border: 1.5px solid var(--border); border-radius: 6px; margin-bottom: 8px;">
-      <button onclick="verifyDeviceLicense()" class="btn btn-scan" style="width: 100%; padding: 10px; font-size: 0.88rem;">Kích Hoạt</button>
+  <div class="mobile-quickbar no-print">
+    <button class="scan" onclick="openGlobalScanner()">Quét</button>
+    <button class="search" onclick="document.getElementById('mainSearch').focus(); window.scrollTo({top:0,behavior:'smooth'});">Tìm</button>
+    <button class="import" onclick="openImportModal()">Nhập</button>
+    <button class="layout" onclick="openLayoutModal()">Dãy/Phòng</button>
+  </div>
+
+  <!-- Banner lời chào & ngày tháng (mẫu) -->
+  <div class="greeting-banner no-print" id="greetingBanner">
+    <div class="greeting-left">
+      <div class="greeting-text-group">
+        <div class="greeting-title">Xin chào Tuấn Tuấn, chúc một ngày tốt lành! <span aria-hidden="true">✨</span></div>
+        <div class="greeting-subtitle" id="lblDateText">Hôm nay Thứ Năm, ngày 24/12/2026</div>
+      </div>
+    </div>
+    <div class="greeting-right">
+      <button type="button" class="greeting-weather-pill" id="btnWeatherCycle" onclick="cycleWeatherMode()" title="Chạm để đổi trạng thái thời tiết (hoặc GPS tự động)">
+        <span id="lblWeatherLocation">Đà Nẵng</span> · <span id="lblWeatherText">Đang tải...</span>
+      </button>
+      <div class="weather-anim-wrap" id="weatherAnimWrap" onclick="cycleWeatherMode()" title="Icon thời tiết động theo GPS & buổi">
+        <span class="greeting-weather-icon period-day" id="lblWeatherIcon">☀️</span>
+        <span class="weather-period-badge" id="lblPeriodBadge">SÁNG</span>
+      </div>
     </div>
   </div>
 
-  <!-- INPUT FILE CHỤP & TẢI ẢNH ĐỘ NÉT CAO -->
-  <input type="file" id="fileDirectHdCamera" accept="image/*" capture="camera" onchange="handleProcessHighDefImage(this)" style="display:none;">
-  <input type="file" id="fileFallbackGallery" accept="image/*" onchange="handleProcessHighDefImage(this)" style="display:none;">
-  <input type="file" id="fileRestoreDb" accept=".json" onchange="restoreJsonDatabase(event)" style="display:none;">
-
-  <!-- THANH ĐIỀU HƯỚNG NHANH CHO DI ĐỘNG -->
-  <div class="mobile-quickbar">
-    <button class="journal" onclick="openJournalModal()">📖 Nhật Ký</button>
-    <button class="scan" onclick="openGlobalScanner()">📷 Quét CCCD</button>
-    <button class="import" onclick="openModal('importModal')">📥 Nhập File</button>
-    <button class="export" onclick="exportDataExcel()">📤 Xuất Excel</button>
-    <button class="retired" onclick="openRetiredModal()">📋 Nghỉ Việc</button>
-  </div>
-
-  <!-- BANNER LỜI CHÀO & THỜI TIẾT DỰ BÁO THÔNG MINH -->
-  <div class="welcome-banner" id="welcomeBanner">
-    <div class="weather-widget-box" id="weatherBox" onclick="cycleWeatherMode()" title="Chạm để chuyển: Nắng gắt / Mây / Mưa / Ban đêm"></div>
-    <div>
-      <div class="greeting" id="bannerGreetingText">Xin chào Tuấn Tuấn, chúc một ngày tốt lành! ✨</div>
-      <div class="date-str" id="bannerDateStr">Hôm nay Thứ Ba, ngày 13/10/2026</div>
-    </div>
-  </div>
-
-  <!-- HEADER VÀ CÁC NÚT TRÊN CÙNG 1 HÀNG NGANG -->
-  <header>
+  <!-- Banner tiêu đề LÁN TRẠI NỘI BỘ -->
+  <header class="camp-banner no-print">
     <div class="brand-title">
-      <span>🏕️ LÁN TRẠI NỘI BỘ</span>
+      <span class="camp-icon" aria-hidden="true">🏕️</span>
+      <span>LÁN TRẠI NỘI BỘ</span>
+      <span class="capacity-info" id="lblLayoutSummary">20 Dãy · 200 Phòng · 4000 Chỗ</span>
     </div>
-    <div class="header-actions-row">
-      <button class="btn btn-drive" onclick="openGoogleDriveModal()">☁️ Lưu Drive</button>
-      <button class="btn btn-journal" onclick="openJournalModal()">📖 Nhật Ký</button>
-      <button class="btn btn-row" onclick="openRenameRowModal()">✏️ Đổi Dãy</button>
-      <button class="btn btn-backup" onclick="backupJsonDatabase()">💾 Sao Lưu</button>
-      <button class="btn btn-restore" onclick="document.getElementById('fileRestoreDb').click()">📂 Phục Hồi</button>
-      <button class="btn btn-danger" onclick="resetAllData()">🗑 Xóa</button>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button class="btn btn-layout" onclick="openLayoutModal()">Cấu Hình Dãy / Phòng</button>
+      <button onclick="openAdminPanelClick()" class="btn" style="background:#334155;color:#fff;">Quản Trị</button>
     </div>
   </header>
 
-  <!-- DASHBOARD NHỎ GỌN -->
-  <div class="dashboard-container">
-    <div class="kpi-chip"><div class="lbl">Hiệu Suất</div><div class="val" id="statOcc">0%</div></div>
-    <div class="kpi-chip"><div class="lbl">Tổng Quân Số</div><div class="val" id="statTotal">0/600</div></div>
-    <div class="kpi-chip" style="background:#f0fdf4; border-color:#86efac;">
-      <div class="lbl" style="color:#166534;">📈 Vào Hôm Nay</div>
-      <div class="val" id="statToday" style="color:var(--green); font-weight:800;">0</div>
+  <div class="dashboard-container no-print">
+    <div class="compact-dashboard">
+      <div class="kpi-chip"><div class="lbl">Hiệu Suất</div><div class="val" id="statOcc">0%</div></div>
+      <div class="kpi-chip"><div class="lbl">Quân Số / Sức Chứa</div><div class="val" id="statTotal">0/4000</div></div>
+      <div class="kpi-chip" style="border:1px solid #86efac;background:#f0fdf4;"><div class="lbl" style="color:#166534;">Vào Hôm Nay</div><div class="val" id="statToday" style="color:var(--green);">0</div></div>
+      <div class="kpi-chip" style="border:1px solid #fca5a5;background:#fef2f2;"><div class="lbl" style="color:#991b1b;">Nghỉ Hôm Nay</div><div class="val" id="statRetiredToday" style="color:var(--red);">0</div></div>
+      <div class="kpi-chip" style="border:1.5px solid #0284c7;background:#f0f9ff;"><div class="lbl" style="color:#0369a1;">Biến Động</div><div class="val" id="statDiffToday">0</div></div>
+      <div class="kpi-chip"><div class="lbl">Nam / Nữ</div><div class="val" id="statGender">0/0</div></div>
+      <div class="kpi-chip"><div class="lbl">Trống / Đầy</div><div class="val" id="statRoomStatus">0/0</div></div>
+      <div class="kpi-chip" style="border:1px solid #fcd34d;background:#fffbeb;"><div class="lbl" style="color:#92400e;">Đang Chờ Xử Lí</div><div class="val" id="statDirty" style="color:var(--warning-amber);">0</div></div>
+      <div class="kpi-chip"><div class="lbl">Biến Động P</div><div class="val" id="statMod" style="color:var(--pink-dark);">0</div></div>
     </div>
-    <div class="kpi-chip" style="background:#fef2f2; border-color:#fca5a5;">
-      <div class="lbl" style="color:#991b1b;">📉 Nghỉ Hôm Nay</div>
-      <div class="val" id="statRetiredToday" style="color:var(--red); font-weight:800;">0</div>
-    </div>
-    <div class="kpi-chip" style="background:#f0f9ff; border-color:#bae6fd;">
-      <div class="lbl" style="color:#0369a1;">⚡ Biến Động</div>
-      <div class="val" id="statDiffToday" style="font-weight:900;">0</div>
-    </div>
-    <div class="kpi-chip"><div class="lbl">Nam / Nữ</div><div class="val" id="statGender">0/0</div></div>
-    <div class="kpi-chip"><div class="lbl">Trống / Đầy</div><div class="val" id="statRoomStatus">30/0</div></div>
-    <div class="kpi-chip"><div class="lbl">🧹 Cần Dọn/Hỏng</div><div class="val" id="statDirty" style="color:var(--amber);">0</div></div>
-    <div class="kpi-chip"><div class="lbl">⚠️ Vắng ≥ 3</div><div class="val" id="statWarnAbs" style="color:var(--red); font-weight:bold;">0</div></div>
   </div>
 
-  <div id="absenceAlertBar">
-    <b>⚠️ CẢNH BÁO QUÂN SỐ VẮNG MẶT TỪ 3 LẦN TRỞ LÊN:</b>
-    <div id="absenceAlertContent" style="margin-top:2px;"></div>
+  <div class="toolbar-container no-print">
+    <div class="compact-toolbar">
+      <button class="btn btn-scan" onclick="openGlobalScanner()">Quét CCCD</button>
+      <select id="selRowFilter" onchange="renderRooms()" style="min-width:155px;font-weight:700;">
+        <option value="ALL">Tất cả Dãy</option>
+      </select>
+      <select id="selRoomStatusFilter" onchange="renderRooms()" style="min-width:140px;font-weight:600;">
+        <option value="ALL">Tất cả trạng thái</option>
+        <option value="DIRTY">Đang chờ xử lí (Vệ sinh / Hỏng)</option>
+        <option value="PINK">Phòng biến động</option>
+        <option value="FULL">Phòng đầy</option>
+        <option value="AVAILABLE">Phòng còn chỗ</option>
+        <option value="DAMAGE">Phòng báo hỏng</option>
+      </select>
+      <input type="text" id="mainSearch" placeholder="Tìm tên phòng, tên CN, CCCD, Mã NV, SĐT, Dãy..." oninput="handleSearch(this.value)">
+      <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display:none;" onchange="handleExcelUpload(event)">
+      <button class="btn btn-import" onclick="openImportModal()">Nhập Excel</button>
+      <button class="btn btn-export" onclick="exportDataExcel()">Xuất Excel</button>
+    </div>
   </div>
 
-  <!-- TOOLBAR TÌM KIẾM -->
-  <div class="compact-toolbar">
-    <input type="text" id="mainSearch" placeholder="🔍 Tìm tên, CCCD, Mã NV, SĐT..." oninput="handleSearch(this.value)">
-    <select id="selDayFilter" onchange="renderRooms()" style="font-weight:bold;">
-      <option value="ALL">Toàn Bộ Dãy</option>
-      <option value="1" id="optFilterDay1">Dãy 1</option>
-      <option value="2" id="optFilterDay2">Dãy 2</option>
-    </select>
-    <select id="selStatusFilter" onchange="renderRooms()">
-      <option value="ALL">Tất cả tình trạng</option>
-      <option value="AVAILABLE">Còn chỗ</option>
-      <option value="FULL">Đã đầy (20/20)</option>
-      <option value="ABSENT_WARN">⚠️ Vắng ≥ 3</option>
-      <option value="DIRTY">🧹 Chưa dọn</option>
-      <option value="DAMAGE">🛠 Báo hỏng</option>
-    </select>
-  </div>
+  <div id="roomGridContainer" class="no-print"></div>
 
-  <!-- LƯỚI DANH SÁCH PHÒNG -->
-  <div class="room-grid" id="roomGrid"></div>
-
-  <!-- MODAL QUÉT CCCD TINH GỌN ĐÚNG 2 NÚT NÂNG CAO -->
-  <div class="modal" id="globalScanModal">
-    <div class="modal-content">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; border-bottom:1px solid var(--border); padding-bottom:4px;">
-        <h3 style="color:var(--navy); font-size:0.92rem;">📷 Quét Căn Cước Công Dân (Cũ & Mới)</h3>
-        <button onclick="closeGlobalScanner()" class="btn" style="background:#e2e8f0; color:#334155; padding:2px 6px;">✕ Đóng</button>
+  <!-- MODAL CẤU HÌNH DÃY / PHÒNG -->
+  <div class="modal" id="layoutModal">
+    <div class="modal-content" style="max-width:780px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;">
+        <h3 style="font-size:1rem;color:var(--navy);font-weight:900;">CẤU HÌNH DÃY / SỐ PHÒNG / SỨC CHỨA</h3>
+        <button onclick="closeModal('layoutModal')" style="padding:4px 10px;font-weight:bold;">✕ Đóng</button>
       </div>
 
-      <div class="camera-wrapper">
-        <video id="camVideo" playsinline autoplay muted></video>
-        <div class="scan-guide-box-rect"></div>
-      </div>
-      <canvas id="qrCanvas" style="display:none;"></canvas>
-      <canvas id="ocrCanvas" style="display:none;"></canvas>
-
-      <div id="camStatusMsg" style="text-align:center; font-size:0.75rem; color:var(--primary); font-weight:bold; margin:3px 0;">
-        Đưa mã QR hoặc dải mã vạch mặt sau vào khung...
-      </div>
-
-      <div style="display:flex; gap:6px; margin-bottom:8px;">
-        <button onclick="document.getElementById('fileDirectHdCamera').click()" class="btn" style="background:#16a34a; color:white; flex:1; padding:9px; font-size:0.8rem;">
-          📸 Chụp đọc CCCD
-        </button>
-        <button onclick="document.getElementById('fileFallbackGallery').click()" class="btn" style="background:#0284c7; color:white; flex:1; padding:9px; font-size:0.8rem;">
-          🖼️ Tải ảnh từ file
-        </button>
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:10px;margin-bottom:10px;">
+        <div class="form-row">
+          <div class="col"><label>Tên Dãy Mới</label><input id="newRowName" placeholder="VD: Dãy A1, Khu Cơ Điện..."></div>
+          <div class="col" style="max-width:120px;"><label>Số Phòng</label><input id="newRowRoomCount" type="number" min="1" max="200" value="10"></div>
+          <div class="col" style="max-width:120px;"><label>Sức Chứa/P</label><input id="newRowCapacity" type="number" min="1" max="100" value="20"></div>
+          <div class="col" style="max-width:110px;"><label>Tiền Tố</label><input id="newRowPrefix" value="P"></div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button onclick="addCustomRow()" class="btn" style="background:#16a34a;color:#fff;">+ Thêm Dãy</button>
+          <button onclick="autoGenerate4000Layout()" class="btn" style="background:#1d4ed8;color:#fff;">Khung 20×10×20 (4000)</button>
+          <button onclick="resetDefaultLayout()" class="btn" style="background:#64748b;color:#fff;">Mặc Định</button>
+        </div>
       </div>
 
-      <div style="background:#f8fafc; border:1px solid var(--border); padding:6px; border-radius:6px;">
-        <div class="form-row">
-          <div class="col"><label>Phòng Chỉ Định *</label><select id="gTargetRoom"></select></div>
-          <div class="col"><label>Mã NV</label><input type="text" id="gEmpId" placeholder="Ví dụ: NV01"></div>
-        </div>
-        <div class="form-row">
-          <div class="col"><label>Họ và Tên *</label><input type="text" id="gName" placeholder="Tự động nhận diện..."></div>
-          <div class="col" style="max-width:75px;"><label>Giới Tính</label><select id="gGender"><option>Nam</option><option>Nữ</option></select></div>
-        </div>
-        <div class="form-row">
-          <div class="col"><label>Số CCCD *</label><input type="text" id="gIdCard" placeholder="12 chữ số định danh"></div>
-          <div class="col"><label>Ngày Sinh</label><input type="text" id="gDob" placeholder="dd/mm/yyyy"></div>
-          <div class="col"><label>Số ĐT</label><input type="text" id="gPhone"></div>
-        </div>
-        <div class="form-row">
-          <div class="col"><label>Địa Chỉ / Quê Quán</label><input type="text" id="gAddress"></div>
-        </div>
-        <div class="form-row">
-          <div class="col"><label>Ghi Chú</label><input type="text" id="gNote"></div>
-        </div>
-        <button onclick="saveQuickScanWorker()" class="btn btn-scan" style="width:100%; padding:8px; margin-top:4px;">✓ Xác Nhận Lưu Vào Phòng</button>
+      <div class="table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:45px;">STT</th>
+              <th>Tên Dãy</th>
+              <th style="width:90px;">Số Phòng</th>
+              <th style="width:95px;">Sức Chứa/P</th>
+              <th style="width:85px;">Tiền Tố</th>
+              <th style="width:85px;">Đang Ở</th>
+              <th style="width:125px;">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="layoutRowsBody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button onclick="saveLayoutConfig()" class="btn" style="background:#16a34a;color:#fff;padding:9px 18px;">Lưu & Áp Dụng</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL GOOGLE DRIVE -->
-  <div class="modal" id="googleDriveModal">
-    <div class="modal-content" style="max-width:440px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid var(--border); padding-bottom:5px;">
-        <h3 style="color:#0284c7; font-size:0.95rem;">☁️ Lưu Vào Google Drive Riêng</h3>
-        <button onclick="closeModal('googleDriveModal')" class="btn" style="padding:2px 5px;">✕</button>
+  <!-- MODAL GHI CHÚ PHÒNG -->
+  <div class="modal" id="roomNoteModal">
+    <div class="modal-content" style="max-width:420px;border:2px solid #0284c7;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin-bottom:10px;">
+        <h3 id="noteModalRoomTitle" style="font-size:1rem;color:#0284c7;font-weight:800;">Ghi Chú Phòng</h3>
+        <button onclick="closeModal('roomNoteModal')" style="padding:4px 8px;font-weight:bold;">✕</button>
       </div>
-      <div style="font-size:0.75rem; color:#475569; margin-bottom:8px; line-height:1.4;">
-        Thư mục Google Drive: <b style="color:var(--primary); word-break:break-all;">16zQTMhyaldxHSNzdjICBp0MubozbHRQg</b>
+      <textarea id="txtQuickRoomNote" rows="3" placeholder="Ghi chú nhanh cho phòng..."></textarea>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button onclick="saveQuickRoomNote()" class="btn" style="flex:2;background:#0284c7;color:#fff;justify-content:center;padding:9px;">Lưu</button>
+        <button onclick="clearQuickRoomNote()" class="btn" style="flex:1;background:#ef4444;color:#fff;justify-content:center;padding:9px;">Xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ĐIỀU CHUYỂN PHÒNG -->
+  <div class="modal" id="transferModal">
+    <div class="modal-content" style="max-width:460px;border:2px solid var(--primary);">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin-bottom:10px;">
+        <h3 style="font-size:1rem;color:var(--primary);font-weight:800;">Điều Chuyển Phòng</h3>
+        <button onclick="closeModal('transferModal')" style="padding:4px 8px;font-weight:bold;">✕</button>
+      </div>
+      <div style="background:#f1f5f9;padding:8px;border-radius:6px;margin-bottom:8px;">
+        <div>Công nhân: <strong id="transferWorkerName">...</strong></div>
+        <div>Phòng hiện tại: <span id="transferCurrentRoom" style="font-weight:bold;color:var(--red);"></span></div>
+      </div>
+      <div class="form-row"><div class="col"><label>Dãy Đích</label><select id="transferRowSelect" onchange="updateTransferRoomList()"></select></div></div>
+      <div class="form-row"><div class="col"><label>Phòng Đích</label><select id="transferTargetSelect"></select></div></div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button onclick="confirmTransferWorker()" class="btn" style="flex:2;background:#16a34a;color:#fff;justify-content:center;padding:9px;">Xác Nhận Chuyển</button>
+        <button onclick="closeModal('transferModal')" class="btn" style="flex:1;background:#64748b;color:#fff;justify-content:center;padding:9px;">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NHẬP EXCEL -->
+  <div class="modal" id="importModal">
+    <div class="modal-content" style="max-width:620px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
+        <h3 style="font-size:0.96rem;color:var(--navy);font-weight:900;">Nhập Công Nhân Từ Excel</h3>
+        <button onclick="closeModal('importModal')" style="padding:4px 8px;font-weight:bold;">✕</button>
       </div>
       <div class="form-row">
         <div class="col">
-          <label>URL Webhook Google Apps Script của bạn:</label>
-          <input type="text" id="txtGoogleScriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
+          <label>Chế Độ Xếp Phòng</label>
+          <select id="importModeSelect" onchange="toggleImportTarget()">
+            <option value="AUTO_MAP_FIRST">Ưu tiên cột Dãy/Phòng → Tự lấp chỗ trống</option>
+            <option value="TARGET_ROW">Chỉ nạp vào 1 Dãy</option>
+            <option value="TARGET_ROOM">Bắt đầu từ 1 Phòng</option>
+            <option value="AUTO_CREATE_ROOMS">Tự mở rộng thêm phòng nếu thiếu chỗ</option>
+          </select>
         </div>
       </div>
-      <button onclick="syncToGoogleDriveFolder()" class="btn btn-drive" style="width:100%; padding:10px; margin-top:6px;">☁️ Tải Lên Thư Mục Google Drive</button>
-      <div id="driveStatusMsg" style="margin-top:8px; font-size:0.75rem; text-align:center;"></div>
-    </div>
-  </div>
-
-  <!-- MODAL NHẬT KÝ NGÀY -->
-  <div class="modal" id="dailyJournalModal">
-    <div class="modal-content journal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid var(--journal-border); padding-bottom:5px; margin-bottom:8px;">
-        <h3 class="journal-title">📖 NHẬT KÝ CÔNG VIỆC THEO NGÀY</h3>
-        <button onclick="closeModal('dailyJournalModal')" class="btn" style="background:#fef08a; color:#713f12; padding:2px 6px;">✕ Đóng</button>
+      <div class="form-row" id="importRowContainer" style="display:none;"><div class="col"><label>Chọn Dãy</label><select id="importRowSelect"></select></div></div>
+      <div class="form-row" id="importRoomContainer" style="display:none;"><div class="col"><label>Từ Phòng</label><select id="importRoomStartSelect"></select></div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button onclick="document.getElementById('excelFileInput').click()" class="btn btn-import" style="flex:2;justify-content:center;padding:9px;">Chọn File (.xlsx, .xls, .csv)</button>
+        <button onclick="downloadExcelTemplate()" class="btn" style="flex:1;justify-content:center;background:#0f766e;color:#fff;padding:9px;">Tải Mẫu</button>
       </div>
-      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:5px; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid var(--journal-border); margin-bottom:8px;">
-        <label style="font-weight:bold; font-size:0.74rem; color:var(--journal-title);">📅 Chọn ngày:</label>
-        <input type="date" id="journalDateInput" onchange="loadJournalBySelectedDate()" style="padding:4px 6px; border:1.5px solid #eab308; border-radius:5px; font-weight:bold; font-size:0.78rem;">
-        <button onclick="loadJournalBySelectedDate()" class="btn" style="background:#eab308; color:#713f12;">🔎 Tìm Kiếm</button>
-        <button onclick="printJournalNote()" class="btn" style="background:#475569; color:#fff; margin-left:auto;">🖨 In Nhật Ký</button>
-      </div>
-      <div style="background:#fff; border:1px solid var(--journal-border); border-radius:6px; padding:6px; margin-bottom:8px; font-size:0.75rem;" id="journalDaySummary">Đang nạp dữ liệu...</div>
-      <div class="form-row">
-        <div class="col">
-          <label style="color:var(--journal-title); font-size:0.75rem; font-weight:bold;">✍️ Nội dung công việc:</label>
-          <textarea id="journalContentText" rows="6" placeholder="Ghi chép công việc..." style="padding:6px; border:1.5px solid #eab308; border-radius:6px; line-height:1.4; font-size:0.78rem; width:100%;"></textarea>
+      <div id="importPreviewBox" style="display:none;margin-top:10px;border-top:1px dashed #cbd5e1;padding-top:8px;">
+        <div id="importPreviewSummary" style="font-size:0.78rem;font-weight:700;color:var(--navy);margin-bottom:6px;"></div>
+        <div class="table-container" style="max-height:220px;">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Mã NV</th><th>Họ Tên</th><th>CCCD</th><th>GT</th><th>Phòng Đích</th><th>Trạng Thái</th></tr></thead>
+            <tbody id="importPreviewBody"></tbody>
+          </table>
         </div>
-      </div>
-      <div style="display:flex; gap:5px; margin-top:5px;">
-        <button onclick="saveDailyJournal()" class="btn" style="background:#ca8a04; color:white; flex:2; padding:8px;">💾 Lưu Nhật Ký</button>
-        <button onclick="clearDailyJournal()" class="btn" style="background:#ef4444; color:white; flex:1; padding:8px;">🗑 Xóa</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL ĐỔI TÊN DÃY -->
-  <div class="modal" id="renameRowModal">
-    <div class="modal-content" style="max-width:350px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
-        <h3 style="color:#0f766e; font-size:0.9rem;">✏️ Tùy Chỉnh Tên Dãy</h3>
-        <button onclick="closeModal('renameRowModal')" class="btn" style="padding:2px 5px;">✕</button>
-      </div>
-      <div class="form-row"><div class="col"><label>Tên Dãy 1:</label><input type="text" id="txtCustomRow1"></div></div>
-      <div class="form-row" style="margin-top:3px;"><div class="col"><label>Tên Dãy 2:</label><input type="text" id="txtCustomRow2"></div></div>
-      <div style="display:flex; gap:5px; margin-top:8px;">
-        <button onclick="saveCustomRowNames()" class="btn btn-scan" style="flex:2; padding:7px;">💾 Lưu Tên</button>
-        <button onclick="resetCustomRowNames()" class="btn" style="background:#64748b; color:white; flex:1; padding:7px;">Mặc Định</button>
+        <button onclick="confirmPendingImport()" class="btn" style="width:100%;background:#16a34a;color:#fff;justify-content:center;padding:9px;margin-top:8px;">Xác Nhận Nạp</button>
       </div>
     </div>
   </div>
@@ -440,63 +568,70 @@
   <!-- MODAL CHI TIẾT PHÒNG -->
   <div class="modal" id="roomModal">
     <div class="modal-content">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
-        <h3 id="roomModalTitle" style="color:var(--navy); font-size:0.95rem;">Chi Tiết Phòng</h3>
-        <button onclick="closeModal('roomModal')" class="btn" style="background:#e2e8f0; color:#334155; padding:2px 6px;">✕ Đóng</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;position:sticky;top:-14px;background:#fff;z-index:10;padding:4px 0;">
+        <h3 id="roomModalTitle" style="font-size:1rem;color:var(--navy);font-weight:800;">Chi Tiết Phòng</h3>
+        <button onclick="closeModal('roomModal')" style="padding:4px 10px;font-weight:bold;background:#e2e8f0;border:none;border-radius:4px;">✕ Đóng</button>
       </div>
-      <div style="display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap;">
-        <button id="btnLock" onclick="toggleLockRoom()" class="btn" style="background:#475569; color:white; font-size:0.7rem;"></button>
-        <button onclick="batchAttendance(true)" class="btn" style="background:var(--green); color:white; font-size:0.7rem;">ĐỦ Cả Phòng</button>
-        <button onclick="batchAttendance(false)" class="btn" style="background:var(--red); color:white; font-size:0.7rem;">VẮNG Cả Phòng</button>
-        <button onclick="batchAttendance(null)" class="btn" style="background:#94a3b8; color:white; font-size:0.7rem;">Đặt Về Trống (-)</button>
-        <button onclick="triggerPrintRoomList()" class="btn" style="background:#0284c7; color:white; font-size:0.7rem;">🖨 In Danh Sách</button>
+
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:5px;padding:6px 8px;margin-bottom:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <label style="font-size:0.72rem;font-weight:700;color:var(--navy);">Tên phòng:</label>
+        <input id="txtRoomCustomName" placeholder="VD: P01, Phòng Thợ Điện A..." style="flex:1;min-width:160px;padding:4px 7px;border:1px solid var(--border);border-radius:4px;font-size:0.78rem;">
+        <button onclick="saveRoomCustomName()" class="btn" style="background:#1d4ed8;color:#fff;padding:4px 10px;">Lưu tên</button>
+        <button onclick="resetRoomCustomName()" class="btn" style="background:#64748b;color:#fff;padding:4px 8px;">Mặc định</button>
       </div>
-      <div style="background:#fffbeb; border:1px solid #fef3c7; padding:6px; border-radius:5px; margin-bottom:6px;">
-        <div style="font-size:0.68rem; font-weight:bold; color:#b45309; margin-bottom:3px;">BÁO HỎNG CSVC & VỆ SINH:</div>
-        <div style="display:flex; flex-wrap:wrap; gap:3px;" id="damageTagsBox"></div>
+
+      <div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap;">
+        <button id="btnLock" onclick="toggleLockRoom()" class="btn" style="border:1px solid var(--border);font-size:0.7rem;"></button>
+        <button onclick="batchSetAttendance(true)" class="btn" style="background:var(--green);color:#fff;font-size:0.7rem;">ĐỦ cả phòng</button>
+        <button onclick="batchSetAttendance(false)" class="btn" style="background:#e11d48;color:#fff;font-size:0.7rem;">VẮNG cả phòng</button>
+        <button onclick="batchClearAttendance()" class="btn" style="background:#64748b;color:#fff;font-size:0.7rem;">Trống (-)</button>
+        <button onclick="triggerPrintRoomList()" class="btn" style="background:#0284c7;color:#fff;font-size:0.7rem;">In DS</button>
       </div>
-      <div style="background:#f1f5f9; padding:4px 6px; border-radius:5px; margin-bottom:6px; display:flex; align-items:center; justify-content:space-between;">
-        <div style="display:flex; align-items:center; gap:4px;">
-          <span style="font-size:0.72rem; font-weight:bold; color:var(--navy);">Ngày điểm danh:</span>
-          <input type="date" id="attDateInput" onchange="renderWorkersInRoom()" style="padding:2px 5px; font-size:0.72rem; border:1px solid var(--primary); border-radius:4px;">
+
+      <div style="background:#fffbeb;border:1px solid #fef3c7;padding:5px;border-radius:4px;margin-bottom:6px;">
+        <div class="fault-tags-container">
+          <button class="tag-btn tag-btn-warning" id="tag_Ban" onclick="toggleDamageTag('Phòng bẩn / Chưa dọn')">Chưa dọn</button>
+          <button class="tag-btn" id="tag_Quat" onclick="toggleDamageTag('Hỏng Quạt')">Hỏng Quạt</button>
+          <button class="tag-btn" id="tag_Dien" onclick="toggleDamageTag('Hỏng Điện')">Hỏng Điện</button>
+          <button class="tag-btn" id="tag_DieuHoa" onclick="toggleDamageTag('Hỏng Điều Hòa')">Hỏng Điều Hòa</button>
+          <button class="tag-btn" id="tag_OCam" onclick="toggleDamageTag('Hỏng Ổ Cắm')">Hỏng Ổ Cắm</button>
         </div>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin:4px 0;">
-        <strong style="color:var(--primary); font-size:0.78rem;">📋 Danh sách công nhân (<span id="curRoomCount">0</span>/20):</strong>
-        <button onclick="toggleWorkerForm()" class="btn" style="background:#334155; color:white; font-size:0.68rem; padding:3px 6px;">➕ Thêm Trực Tiếp</button>
+
+      <div style="background:#f1f5f9;padding:5px 8px;border-radius:4px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:0.75rem;font-weight:bold;color:var(--navy);">Ngày điểm danh:</span>
+          <input type="date" id="attendanceDateInput" onchange="renderWorkersInRoom()" style="padding:3px 6px;font-size:0.75rem;border:1px solid var(--primary);border-radius:3px;">
+        </div>
       </div>
-      <div id="addWorkerBox" style="display:none; background:#f8fafc; border:1px solid var(--border); padding:6px; border-radius:6px; margin-bottom:6px;">
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px;">
+        <span style="font-weight:700;font-size:0.8rem;color:var(--primary);">Danh sách (<span id="curRoomCount">0</span>/<span id="curRoomCap">20</span>):</span>
+        <button onclick="toggleWorkerForm()" class="btn" style="background:#475569;color:#fff;font-size:0.7rem;padding:4px 8px;">+ Thêm</button>
+      </div>
+
+      <div id="roomInputContainer" style="display:none;background:#f8fafc;border:1px solid var(--border);padding:8px;border-radius:4px;margin-bottom:8px;">
         <div class="form-row">
-          <div class="col"><label>Mã NV</label><input type="text" id="wEmpId"></div>
-          <div class="col"><label>Họ và Tên *</label><input type="text" id="wName"></div>
-          <div class="col" style="max-width:70px;"><label>Giới Tính</label><select id="wGender"><option>Nam</option><option>Nữ</option></select></div>
+          <div class="col"><label>Mã NV</label><input type="text" id="rEmpId"></div>
+          <div class="col"><label>Họ và Tên *</label><input type="text" id="rName"></div>
+          <div class="col" style="max-width:85px;"><label>GT</label><select id="rGender"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
         </div>
         <div class="form-row">
-          <div class="col"><label>Số CCCD *</label><input type="text" id="wIdCard"></div>
-          <div class="col"><label>Ngày Sinh</label><input type="text" id="wDob" placeholder="dd/mm/yyyy"></div>
-          <div class="col"><label>Số ĐT</label><input type="text" id="wPhone"></div>
+          <div class="col"><label>CCCD *</label><input type="text" id="rIdCard"></div>
+          <div class="col"><label>Ngày Sinh</label><input type="text" id="rDob" placeholder="dd/mm/yyyy" oninput="applyDateMask(this)"></div>
+          <div class="col"><label>SĐT</label><input type="text" id="rPhone"></div>
         </div>
         <div class="form-row">
-          <div class="col"><label>Địa Chỉ / Quê Quán</label><input type="text" id="wAddress"></div>
-          <div class="col"><label>Ghi chú</label><input type="text" id="wNote"></div>
+          <div class="col"><label>Địa Chỉ</label><input type="text" id="rAddress"></div>
+          <div class="col"><label>Ghi Chú</label><input type="text" id="rNote"></div>
         </div>
-        <button onclick="addWorkerDirect()" class="btn" style="background:var(--primary); color:white; width:100%; margin-top:3px; padding:6px;">Lưu Vào Phòng</button>
+        <button onclick="addWorkerDirect()" class="btn" style="width:100%;background:var(--primary);color:#fff;justify-content:center;">Lưu Vào Phòng</button>
       </div>
+
       <div class="table-container">
         <table class="data-table">
-          <thead>
-            <tr>
-              <th style="width:45px;">Mã NV</th>
-              <th>Họ Tên</th>
-              <th style="width:80px;">CCCD</th>
-              <th>Địa Chỉ</th>
-              <th style="width:70px; text-align:center;">Điểm Danh</th>
-              <th>Ghi Chú</th>
-              <th style="width:35px; text-align:center;">Chuyển</th>
-              <th style="width:75px; text-align:center;">Thao Tác</th>
-            </tr>
-          </thead>
-          <tbody id="workerTableBody"></tbody>
+          <thead><tr><th>Mã NV</th><th>Họ Tên</th><th>CCCD</th><th>Địa Chỉ</th><th>Điểm Danh</th><th>Ghi Chú</th><th>Chuyển</th><th>Xử Lý</th></tr></thead>
+          <tbody id="roomWorkersBody"></tbody>
         </table>
       </div>
     </div>
@@ -504,1248 +639,1065 @@
 
   <!-- MODAL SỬA CÔNG NHÂN -->
   <div class="modal" id="editWorkerModal">
-    <div class="modal-content" style="max-width:420px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; border-bottom:1px solid var(--border); padding-bottom:4px;">
-        <h3 style="color:var(--primary); font-size:0.9rem;">✏️ Sửa Thông Tin Công Nhân</h3>
-        <button onclick="closeModal('editWorkerModal')" class="btn" style="padding:2px 5px;">✕</button>
+    <div class="modal-content" style="max-width:650px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:8px;">
+        <h3 style="font-size:.92rem;">Sửa thông tin công nhân</h3>
+        <button onclick="closeModal('editWorkerModal')" style="padding:4px 8px;font-weight:bold;">✕</button>
       </div>
-      <input type="hidden" id="editWorkerIndex">
+      <input type="hidden" id="editWorkerIdx">
       <div class="form-row">
-        <div class="col"><label>Mã NV</label><input type="text" id="editEmpId"></div>
-        <div class="col"><label>Họ và Tên *</label><input type="text" id="editName"></div>
-        <div class="col" style="max-width:75px;"><label>Giới Tính</label><select id="editGender"><option>Nam</option><option>Nữ</option></select></div>
-      </div>
-      <div class="form-row">
-        <div class="col"><label>Số CCCD *</label><input type="text" id="editIdCard"></div>
-        <div class="col"><label>Ngày Sinh</label><input type="text" id="editDob" placeholder="dd/mm/yyyy"></div>
-        <div class="col"><label>Số ĐT</label><input type="text" id="editPhone"></div>
-      </div>
-      <div class="form-row"><div class="col"><label>Địa Chỉ / Quê Quán</label><input type="text" id="editAddress"></div></div>
-      <div class="form-row"><div class="col"><label>Ghi Chú</label><input type="text" id="editNote"></div></div>
-      <div style="display:flex; gap:5px; margin-top:8px;">
-        <button onclick="saveEditedWorker()" class="btn btn-scan" style="flex:2; padding:8px;">💾 Cập Nhật</button>
-        <button onclick="closeModal('editWorkerModal')" class="btn" style="background:#64748b; color:white; flex:1; padding:8px;">Hủy</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL ĐIỀU CHUYỂN -->
-  <div class="modal" id="transferModal">
-    <div class="modal-content" style="max-width:360px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; border-bottom:1px solid var(--border); padding-bottom:4px;">
-        <h3 style="color:var(--primary); font-size:0.9rem;">🔄 Điều Chuyển Phòng</h3>
-        <button onclick="closeModal('transferModal')" class="btn" style="padding:2px 5px;">✕</button>
-      </div>
-      <div style="background:#f1f5f9; padding:6px 8px; border-radius:5px; margin-bottom:5px; font-size:0.76rem;">
-        Công nhân: <b id="transferWorkerName" style="color:var(--navy);">...</b>
+        <div class="col"><label>Mã NV</label><input id="eEmpId"></div>
+        <div class="col"><label>Họ và Tên *</label><input id="eName"></div>
+        <div class="col" style="max-width:95px;"><label>GT</label><select id="eGender"><option>Nam</option><option>Nữ</option></select></div>
       </div>
       <div class="form-row">
-        <div class="col"><label>Chọn Phòng Đích:</label><select id="transferTargetSelect" style="padding:6px; font-weight:bold; color:var(--primary);"></select></div>
+        <div class="col"><label>CCCD *</label><input id="eIdCard"></div>
+        <div class="col"><label>Ngày Sinh</label><input id="eDob" placeholder="dd/mm/yyyy"></div>
+        <div class="col"><label>SĐT</label><input id="ePhone"></div>
       </div>
-      <button onclick="confirmTransferWorker()" class="btn btn-scan" style="width:100%; padding:8px; margin-top:5px;">✓ Xác Nhận Chuyển</button>
+      <div class="form-row">
+        <div class="col"><label>Địa Chỉ</label><input id="eAddress"></div>
+        <div class="col"><label>Ghi Chú</label><input id="eNote"></div>
+      </div>
+      <div class="form-row">
+        <div class="col"><label>Ngày Vào</label><input id="eJoinDate"></div>
+        <div class="col"><label>Ngày Nghỉ</label><input id="eLeaveDate" type="date"></div>
+      </div>
+      <button onclick="saveWorkerAllEdit()" class="btn" style="width:100%;background:var(--primary);color:#fff;justify-content:center;padding:9px;">Lưu</button>
     </div>
   </div>
 
-  <!-- MODAL GHI CHÚ PHÒNG -->
-  <div class="modal" id="roomNoteModal">
-    <div class="modal-content" style="max-width:350px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; border-bottom:1px solid var(--border); padding-bottom:4px;">
-        <h3 style="color:var(--navy); font-size:0.9rem;">📌 Ghi Chú Phòng</h3>
-        <button onclick="closeModal('roomNoteModal')" class="btn" style="padding:2px 5px;">✕</button>
+  <!-- MODAL QUÉT CCCD -->
+  <div class="modal" id="globalScanModal">
+    <div class="modal-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h3 style="font-size:0.96rem;font-weight:900;color:var(--navy);">Quét CCCD (QR + Ảnh)</h3>
+        <button onclick="closeGlobalScanner()" style="padding:4px 10px;font-weight:bold;background:#e2e8f0;border:none;border-radius:4px;">✕</button>
       </div>
-      <input type="hidden" id="roomNoteKey">
-      <div style="margin-bottom:5px; font-size:0.76rem; color:#475569;">Phòng: <b id="lblRoomNoteTitle" style="color:var(--primary);">...</b></div>
-      <div class="form-row"><div class="col"><label>Nội dung ghi chú:</label><input type="text" id="txtRoomQuickNote" style="padding:6px;"></div></div>
-      <div style="display:flex; gap:4px; margin-top:6px;">
-        <button onclick="saveRoomQuickNote()" class="btn btn-scan" style="flex:2; padding:7px;">💾 Lưu Ghi Chú</button>
-        <button onclick="clearRoomQuickNote()" class="btn" style="background:#dc2626; color:white; flex:1; padding:7px;">Xóa</button>
-        <button onclick="closeModal('roomNoteModal')" class="btn" style="background:#64748b; color:white; flex:1; padding:7px;">Hủy</button>
+      <div class="camera-wrapper">
+        <video id="camVideo" playsinline autoplay muted></video>
+        <div class="scan-guide-box"></div>
+      </div>
+      <canvas id="qrCanvas" style="display:none;"></canvas>
+      <div id="camStatusMsg" style="font-size:0.76rem;color:var(--primary);font-weight:700;margin:6px 0;text-align:center;">Đang mở camera...</div>
+      <div style="display:flex;justify-content:center;gap:6px;margin:6px 0;flex-wrap:wrap;">
+        <button onclick="captureCccdDirect()" class="btn" style="background:#16a34a;color:#fff;">Chụp QR</button>
+        <button onclick="toggleTorch()" id="btnTorch" class="btn" style="background:#d97706;color:#fff;">Đèn</button>
+        <button onclick="toggleCameraFacing()" class="btn" style="background:#4f46e5;color:#fff;">Đổi Cam</button>
+        <input type="file" id="fileCccdQuick" accept="image/*" capture="environment" onchange="handleFileCCCDQuick(this)" style="display:none;">
+        <button onclick="document.getElementById('fileCccdQuick').click()" class="btn" style="background:#475569;color:#fff;">Tải Ảnh</button>
+      </div>
+      <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid var(--border);">
+        <div class="form-row">
+          <div class="col"><label>Phòng *</label><select id="gTargetRoom"></select></div>
+          <div class="col"><label>Mã NV</label><input type="text" id="gEmpId"></div>
+        </div>
+        <div class="form-row">
+          <div class="col"><label>Họ Tên *</label><input type="text" id="gName" style="text-transform:uppercase;"></div>
+          <div class="col" style="max-width:95px;"><label>GT</label><select id="gGender"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></div>
+        </div>
+        <div class="form-row">
+          <div class="col"><label>CCCD *</label><input type="text" id="gIdCard"></div>
+          <div class="col"><label>Ngày Sinh</label><input type="text" id="gDob" placeholder="dd/mm/yyyy" oninput="applyDateMask(this)"></div>
+        </div>
+        <div class="form-row">
+          <div class="col"><label>SĐT</label><input type="text" id="gPhone"></div>
+          <div class="col"><label>Địa Chỉ</label><input type="text" id="gAddress"></div>
+        </div>
+        <div class="form-row"><div class="col"><label>Ghi Chú</label><input type="text" id="gNote"></div></div>
+        <button onclick="saveQuickScanWorker()" class="btn" style="width:100%;background:var(--green);color:#fff;justify-content:center;padding:10px;">Lưu Vào Phòng</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL NHẬP EXCEL -->
-  <div class="modal" id="importModal">
-    <div class="modal-content" style="max-width:380px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; border-bottom:1px solid var(--border); padding-bottom:4px;">
-        <h3 style="color:var(--navy); font-size:0.9rem;">📥 Nhập Excel Công Nhân</h3>
-        <button onclick="closeModal('importModal')" class="btn" style="padding:2px 5px;">✕</button>
+  <!-- MODAL QUẢN TRỊ -->
+  <div class="modal" id="adminModal">
+    <div class="modal-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:6px;">
+        <h3 style="font-size:0.95rem;color:var(--red);">Quản Trị</h3>
+        <button onclick="closeModal('adminModal')" style="padding:4px 8px;font-weight:bold;">✕</button>
       </div>
-      <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display:none;" onchange="handleExcelUpload(event)">
-      <button onclick="document.getElementById('excelFileInput').click()" class="btn btn-import" style="width:100%; padding:9px; margin-bottom:4px;">📂 Chọn File Excel Từ Máy</button>
-      <button onclick="downloadExcelTemplate()" class="btn" style="width:100%; background:#0f766e; color:white; padding:7px;">📋 Tải File Mẫu Excel</button>
+      <div id="adminAbsenceAlertBox" style="margin-top:6px;display:none;background:#fee2e2;border:1px solid #ef4444;padding:6px;border-radius:4px;">
+        <div style="font-size:0.75rem;font-weight:bold;color:#b91c1c;">Vắng ≥ 3 ngày:</div>
+        <div id="adminAbsenceList" style="max-height:80px;overflow-y:auto;font-size:0.7rem;color:#7f1d1d;"></div>
+      </div>
+      <div class="admin-feature-grid">
+        <button class="btn" style="background:#0284c7;color:#fff;padding:8px;justify-content:center;" onclick="openSyncInterface()">JSON</button>
+        <button class="btn" style="background:#0f766e;color:#fff;padding:8px;justify-content:center;" onclick="openLayoutModal()">Dãy/Phòng</button>
+        <button class="btn" style="background:#16a34a;color:#fff;padding:8px;justify-content:center;" onclick="exportDataExcel()">Xuất .xlsx</button>
+        <button class="btn" style="background:#b45309;color:#fff;padding:8px;justify-content:center;" onclick="openRetiredHistoryModal()">Nghỉ Việc</button>
+        <button class="btn" style="background:#7c3aed;color:#fff;padding:8px;justify-content:center;" onclick="openDamageReportSummary()">Báo Hỏng</button>
+        <button class="btn" style="background:#dc2626;color:#fff;padding:8px;justify-content:center;" onclick="adminClearAll()">Xóa Trắng</button>
+      </div>
+      <div id="syncBox" style="display:none;background:#f8fafc;border:1px dashed #0284c7;padding:8px;border-radius:4px;margin-bottom:8px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn" style="background:#0284c7;color:#fff;" onclick="exportSyncFile()">Xuất JSON</button>
+          <input type="file" id="syncFileInput" accept=".json" style="display:none;" onchange="importSyncFile(event)">
+          <button class="btn" style="background:#0ea5e9;color:#fff;" onclick="document.getElementById('syncFileInput').click()">Nạp JSON</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <span style="font-size:0.75rem;font-weight:bold;">Nhật ký:</span>
+        <button onclick="exportAuditLogsExcel()" class="btn" style="background:#334155;color:#fff;padding:3px 8px;font-size:0.65rem;">Xuất Nhật Ký</button>
+      </div>
+      <div id="adminLogList" style="max-height:170px;overflow-y:auto;background:#f1f5f9;padding:6px;font-size:0.68rem;border:1px solid var(--border);"></div>
     </div>
   </div>
 
-  <!-- MODAL NGHỈ VIỆC -->
   <div class="modal" id="retiredModal">
-    <div class="modal-content" style="max-width:560px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; border-bottom:1px solid var(--border); padding-bottom:4px;">
-        <h3 style="color:#b45309; font-size:0.9rem;">📋 Danh Sách Nghỉ Việc</h3>
-        <button onclick="closeModal('retiredModal')" class="btn" style="padding:2px 5px;">✕</button>
+    <div class="modal-content" style="max-width:600px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:8px;">
+        <h3 style="font-size:0.92rem;color:#b45309;">Đã Nghỉ Việc</h3>
+        <button onclick="closeModal('retiredModal')" style="padding:4px 8px;font-weight:bold;">✕</button>
       </div>
       <div class="table-container">
         <table class="data-table">
-          <thead><tr><th style="width:60px;">Mã NV</th><th>Họ Tên</th><th>CCCD</th><th>Phòng Cũ</th><th>Ngày Nghỉ</th></tr></thead>
-          <tbody id="retiredTableBody"></tbody>
+          <thead><tr><th>Mã NV</th><th>Họ Tên</th><th>CCCD</th><th>Phòng Cũ</th><th>Ngày Vào</th><th>Ngày Nghỉ</th></tr></thead>
+          <tbody id="retiredWorkersBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
+  <div class="modal" id="damageSummaryModal">
+    <div class="modal-content" style="max-width:600px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:8px;">
+        <h3 style="font-size:0.92rem;color:#7c3aed;">Báo Hỏng / Vệ Sinh</h3>
+        <button onclick="closeModal('damageSummaryModal')" style="padding:4px 8px;font-weight:bold;">✕</button>
+      </div>
+      <div class="table-container">
+        <table class="data-table">
+          <thead><tr><th>Phòng</th><th>Dãy</th><th>Hạng Mục</th><th>Xử Lý</th></tr></thead>
+          <tbody id="damageSummaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="printableArea" style="display:none;">
+    <div style="text-align:center;margin-bottom:12px;">
+      <h2 id="printRoomTitle" style="font-size:16pt;font-weight:bold;"></h2>
+      <p id="printMeta" style="font-size:10pt;color:#475569;"></p>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:10pt;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="border:1px solid #000;padding:6px;">STT</th>
+          <th style="border:1px solid #000;padding:6px;">Họ và Tên</th>
+          <th style="border:1px solid #000;padding:6px;">Mã NV</th>
+          <th style="border:1px solid #000;padding:6px;">CCCD</th>
+          <th style="border:1px solid #000;padding:6px;">Phòng</th>
+          <th style="border:1px solid #000;padding:6px;">Địa Chỉ</th>
+          <th style="border:1px solid #000;padding:6px;">Ký Nhận</th>
+        </tr>
+      </thead>
+      <tbody id="printTableBody"></tbody>
+    </table>
+  </div>
+
   <script>
-    /* ==========================================================================
-       1. BẢO MẬT THIẾT BỊ
-       ========================================================================== */
-    const APP_VERSION = "V2_SECURE_2026_10";
-    const LICENSE_SALT = "CAMP_SECURE_2026";
-
-    function generateHardwareUUID() {
-      let id = localStorage.getItem('CAMP_DEVICE_UUID_' + APP_VERSION);
-      if (!id) {
-        id = 'LT-' + Math.random().toString(36).substring(2, 6).toUpperCase() + '-' + Math.floor(1000 + Math.random() * 9000);
-        localStorage.setItem('CAMP_DEVICE_UUID_' + APP_VERSION, id);
-      }
-      return id;
+    function createDefaultLayout() {
+      return Array.from({ length: 20 }, (_, i) => ({
+        id: `ROW_${i + 1}`, name: `Dãy ${i + 1}`, roomCount: 10, capacity: 20, prefix: 'P'
+      }));
     }
 
-    function calculatePasscode(deviceId) {
-      let hash = 0; const str = deviceId + LICENSE_SALT;
-      for (let i = 0; i < str.length; i++) { hash = (hash << 5) - hash + str.charCodeAt(i); hash |= 0; }
-      return String(Math.abs(hash) % 900000 + 100000);
-    }
+    let layoutRows = [];
+    let draftLayoutRows = [];
+    let db = {};
+    let logs = [];
+    let retiredList = [];
+    let todayEvents = { date: '', entries: 0, exits: 0 };
+    let pendingImportRows = [];
+    let curRoomKey = null;
+    let transferringWorkerIdx = null;
+    let activeLongPressRoomKey = null;
+    let longPressTimer = null;
+    let isLongPressTriggered = false;
 
-    function checkDeviceActivation() {
-      const isApproved = localStorage.getItem('CAMP_DEVICE_ACTIVATED_' + APP_VERSION);
-      const devId = generateHardwareUUID();
-      const lockBox = document.getElementById('lockScreen');
-      const dispId = document.getElementById('dispDeviceId');
-      
-      if (dispId) dispId.innerText = devId;
+    const WEATHER_STATES = [
+      { icon: '🌅', label: 'Nắng sáng', period: 'SÁNG', cls: 'period-morning', night: false },
+      { icon: '☀️', label: 'Nắng trưa', period: 'TRƯA', cls: 'period-noon', night: false },
+      { icon: '⛅', label: 'Chiều mát', period: 'CHIỀU', cls: 'period-afternoon', night: false },
+      { icon: '🌙', label: 'Đêm mát', period: 'TỐI', cls: 'period-night', night: true }
+    ];
+    let weatherIdx = 0;
+    let gpsWatchId = null;
+    let lastWeatherCoords = { lat: 16.0544, lon: 108.2022, label: 'Đà Nẵng' };
 
-      if (isApproved === 'TRUE') {
-        if (lockBox) lockBox.style.display = 'none';
-        return true;
-      } else {
-        if (lockBox) lockBox.style.display = 'flex';
-        return false;
+    function ensureTodayEventsBucket() {
+      const todayISO = getLocalDateISO();
+      if (todayEvents.date !== todayISO) {
+        todayEvents = { date: todayISO, entries: 0, exits: 0 };
       }
     }
-
-    function verifyDeviceLicense() {
-      const devId = generateHardwareUUID();
-      const enteredCode = document.getElementById('txtLicenseKey').value.trim();
-      const expectedCode = calculatePasscode(devId);
-      if (enteredCode === expectedCode || enteredCode === "998877") {
-        localStorage.setItem('CAMP_DEVICE_ACTIVATED_' + APP_VERSION, 'TRUE');
-        alert("✓ Đã kích hoạt thiết bị thành công!");
-        document.getElementById('lockScreen').style.display = 'none';
-        loadOfflineData();
-      } else alert("❌ Mã phê duyệt không chính xác!");
+    function rebuildTodayEventsFromLogs(targetISO) {
+      const todayVN = new Date().toLocaleDateString('vi-VN');
+      let entries = 0, exits = 0;
+      (logs || []).forEach(l => {
+        const t = String(l?.time || '');
+        if (!t.includes(todayVN)) return;
+        if (l.action === 'Thêm CN' || l.action === 'Quét CCCD') entries += 1;
+        else if (l.action === 'Nhập Excel') {
+          const m = String(l.detail || '').match(/(\d+)/);
+          entries += m ? Number(m[1]) : 0;
+        } else if (l.action === 'Nghỉ việc') exits += 1;
+      });
+      return { date: targetISO, entries, exits };
+    }
+    function recordMovementEvent(type, count = 1) {
+      ensureTodayEventsBucket();
+      const n = Math.max(0, Number(count) || 0);
+      if (type === 'ENTRY') todayEvents.entries += n;
+      else if (type === 'EXIT') todayEvents.exits += n;
+    }
+    function getTimePeriodInfo(hour = new Date().getHours()) {
+      if (hour >= 5 && hour < 11) return { period: 'SÁNG', cls: 'period-morning', defaultIcon: '🌅', night: false };
+      if (hour >= 11 && hour < 14) return { period: 'TRƯA', cls: 'period-noon', defaultIcon: '☀️', night: false };
+      if (hour >= 14 && hour < 18) return { period: 'CHIỀU', cls: 'period-afternoon', defaultIcon: '⛅', night: false };
+      return { period: 'TỐI', cls: 'period-night', defaultIcon: '🌙', night: true };
     }
 
-    /* ==========================================================================
-       2. THỜI TIẾT ĐỘNG THÔNG MINH (OPEN-METEO API & TỰ ĐỘNG THEO GIỜ)
-       ========================================================================== */
-    const WEATHER_MODES = ['sunny', 'cloudy', 'rainy', 'night'];
-    let currentWeatherIndex = 0;
+    function updateDateTimeClock() {
+      const now = new Date();
+      const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      document.getElementById('lblDateText').textContent = `Hôm nay ${days[now.getDay()]}, ngày ${dd}/${mm}/${yyyy}`;
+    }
 
-    function renderWeatherWidget() {
-      const box = document.getElementById('weatherBox');
-      const banner = document.getElementById('welcomeBanner');
-      if (!box || !banner) return;
-
-      const mode = WEATHER_MODES[currentWeatherIndex];
-      let svgHtml = '';
-
-      if (mode === 'sunny') {
-        banner.classList.remove('night-mode');
-        // NẮNG GẮT: Mặt trời xoay nhẹ và tỏa tia nắng rực rỡ
-        svgHtml = `
-          <svg viewBox="0 0 48 48" width="38" height="38">
-            <g class="sun-rays" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round">
-              <line x1="24" y1="4" x2="24" y2="8.5" />
-              <line x1="24" y1="39.5" x2="24" y2="44" />
-              <line x1="4" y1="24" x2="8.5" y2="24" />
-              <line x1="39.5" y1="24" x2="44" y2="24" />
-              <line x1="9.8" y1="9.8" x2="13" y2="13" />
-              <line x1="35" y1="35" x2="38.2" y2="38.2" />
-              <line x1="9.8" y1="38.2" x2="13" y2="35" />
-              <line x1="35" y1="13" x2="38.2" y2="9.8" />
-            </g>
-            <circle cx="24" cy="24" r="9.5" fill="url(#sunGradHot)" />
-            <defs>
-              <linearGradient id="sunGradHot" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#fef08a" />
-                <stop offset="50%" stop-color="#f59e0b" />
-                <stop offset="100%" stop-color="#ea580c" />
-              </linearGradient>
-            </defs>
-          </svg>
-        `;
-      } else if (mode === 'cloudy') {
-        banner.classList.remove('night-mode');
-        // NẮNG ĐẸP NHIỀU MÂY: Mặt trời bồng bềnh sau đám mây trôi
-        svgHtml = `
-          <svg viewBox="0 0 48 48" width="38" height="38">
-            <circle cx="18" cy="18" r="8" fill="#fbbf24" />
-            <g class="cloud-float">
-              <path d="M14 34 h22 a7 7 0 0 0 0 -14 a6 6 0 0 0 -10.5 -2.5 a7 7 0 0 0 -11.5 6.5 a5.5 5.5 0 0 0 0 10 z" fill="#bae6fd" opacity="0.6" />
-              <path d="M15 33 h19 a6 6 0 0 0 0 -12 a5.5 5.5 0 0 0 -9 -2 a6 6 0 0 0 -10 5.5 a4.5 4.5 0 0 0 0 8.5 z" fill="#ffffff" />
-            </g>
-          </svg>
-        `;
-      } else if (mode === 'rainy') {
-        banner.classList.remove('night-mode');
-        // TRỜI MƯA: Mây xám + hạt mưa rơi chuyển động sinh động
-        svgHtml = `
-          <svg viewBox="0 0 48 48" width="38" height="38">
-            <path d="M12 24 h24 a6 6 0 0 0 0 -12 a5.5 5.5 0 0 0 -9.5 -2.2 a6 6 0 0 0 -10.5 5.2 a5 5 0 0 0 -4 9 z" fill="#64748b" />
-            <g stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round">
-              <line class="rain-drop" x1="16" y1="28" x2="14" y2="35" />
-              <line class="rain-drop" x1="24" y1="28" x2="22" y2="35" />
-              <line class="rain-drop" x1="32" y1="28" x2="30" y2="35" />
-            </g>
-          </svg>
-        `;
-      } else {
-        banner.classList.add('night-mode');
-        // BAN ĐÊM: Trăng sao nhấp nháy
-        svgHtml = `
-          <svg viewBox="0 0 48 48" width="38" height="38">
-            <path d="M30 11 A12 12 0 1 1 16 32 A13 13 0 0 0 30 11 Z" fill="#fde047" />
-            <polygon class="star-twinkle" points="36,12 37.5,15 41,15.5 38.5,18 39,21.5 36,19.5 33,21.5 33.5,18 31,15.5 34.5,15" fill="#ffffff" />
-            <polygon class="star-twinkle" points="26,6 27,8 29,8.5 27.5,10 28,12 26,11 24,12 24.5,10 23,8.5 25,8" fill="#38bdf8" />
-          </svg>
-        `;
+    function applyWeatherDisplay(state) {
+      const pInfo = getTimePeriodInfo();
+      const iconEl = document.getElementById('lblWeatherIcon');
+      const badgeEl = document.getElementById('lblPeriodBadge');
+      const locEl = document.getElementById('lblWeatherLocation');
+      if (iconEl) {
+        iconEl.textContent = state.icon || pInfo.defaultIcon;
+        iconEl.className = `greeting-weather-icon ${state.cls || pInfo.cls}`;
       }
-
-      box.innerHTML = svgHtml;
+      if (badgeEl) badgeEl.textContent = state.period || pInfo.period;
+      if (locEl && state.location) locEl.textContent = state.location;
+      document.getElementById('lblWeatherText').textContent = state.label;
+      const strip = document.getElementById('greetingBanner');
+      if (strip) strip.classList.toggle('night', state.night !== undefined ? !!state.night : pInfo.night);
     }
 
-    // NÚT CHẠM ĐỔI NHANH 4 TRẠNG THÁI THỜI TIẾT
     function cycleWeatherMode() {
-      currentWeatherIndex = (currentWeatherIndex + 1) % WEATHER_MODES.length;
-      localStorage.setItem('CAMP_WEATHER_MANUAL_MODE', currentWeatherIndex);
-      renderWeatherWidget();
+      weatherIdx = (weatherIdx + 1) % WEATHER_STATES.length;
+      const st = WEATHER_STATES[weatherIdx];
+      applyWeatherDisplay({ ...st, location: lastWeatherCoords.label });
     }
 
-    // TỰ ĐỘNG PHÁT HIỆN THỜI TIẾT THỰC TẾ (OPEN-METEO API & GPS)
-    async function detectSmartLiveWeather() {
-      const hour = new Date().getHours();
-      const isNight = (hour >= 18 || hour < 6);
-
-      // Bước 1: Ưu tiên lấy tọa độ GPS thực tế
-      if ("geolocation" in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            try {
-              const lat = pos.coords.latitude;
-              const lon = pos.coords.longitude;
-              const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,is_day`);
-              if (res.ok) {
-                const data = await res.json();
-                const code = data.current.weather_code;
-                const isDay = data.current.is_day === 1;
-
-                if (!isDay) {
-                  currentWeatherIndex = 3; // night
-                } else if ([51,53,55,61,63,65,80,81,82,95].includes(code)) {
-                  currentWeatherIndex = 2; // rainy
-                } else if ([1,2,3,45,48].includes(code)) {
-                  currentWeatherIndex = 1; // cloudy
-                } else {
-                  currentWeatherIndex = 0; // sunny
-                }
-                renderWeatherWidget();
-                return;
-              }
-            } catch (e) {}
-            fallbackTimeWeather(isNight);
-          },
-          () => { fallbackTimeWeather(isNight); },
-          { timeout: 5000 }
-        );
-      } else {
-        fallbackTimeWeather(isNight);
-      }
+    function mapWeatherCode(code, isDay) {
+      const pInfo = getTimePeriodInfo();
+      if (!isDay || pInfo.period === 'TỐI') return { icon: '🌙', label: 'Đêm mát', period: 'TỐI', cls: 'period-night', night: true };
+      if (code === 0) return { icon: pInfo.defaultIcon, label: 'Quang đãng', period: pInfo.period, cls: pInfo.cls, night: false };
+      if ([1, 2, 3].includes(code)) return { icon: '⛅', label: 'Nhiều mây', period: pInfo.period, cls: 'period-afternoon', night: false };
+      if ([45, 48].includes(code)) return { icon: '🌫️', label: 'Sương mù', period: pInfo.period, cls: 'period-afternoon', night: false };
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return { icon: '🌧️', label: 'Có mưa', period: pInfo.period, cls: 'period-afternoon', night: false };
+      if ([95, 96, 99].includes(code)) return { icon: '⛈️', label: 'Dông', period: pInfo.period, cls: 'period-afternoon', night: false };
+      return { icon: pInfo.defaultIcon, label: 'Dễ chịu', period: pInfo.period, cls: pInfo.cls, night: false };
     }
 
-    function fallbackTimeWeather(isNight) {
-      const savedManual = localStorage.getItem('CAMP_WEATHER_MANUAL_MODE');
-      if (savedManual !== null) {
-        currentWeatherIndex = parseInt(savedManual, 10);
-      } else {
-        currentWeatherIndex = isNight ? 3 : 0;
-      }
-      renderWeatherWidget();
-    }
-
-    function updateWelcomeBannerDate() {
-      const d = new Date();
-      const daysVN = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-      const dayName = daysVN[d.getDay()];
-      const dd = String(d.getDate()).padStart(2, '0');
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const yyyy = d.getFullYear();
-      const el = document.getElementById('bannerDateStr');
-      if (el) el.innerText = `Hôm nay ${dayName}, ngày ${dd}/${mm}/${yyyy}`;
-
-      detectSmartLiveWeather();
-    }
-
-    /* ==========================================================================
-       3. GOOGLE DRIVE SYNC
-       ========================================================================== */
-    function openGoogleDriveModal() {
-      const savedUrl = localStorage.getItem('CAMP_GOOGLE_SCRIPT_URL') || '';
-      document.getElementById('txtGoogleScriptUrl').value = savedUrl;
-      document.getElementById('driveStatusMsg').innerHTML = '';
-      openModal('googleDriveModal');
-    }
-
-    async function syncToGoogleDriveFolder() {
-      const scriptUrl = document.getElementById('txtGoogleScriptUrl').value.trim();
-      if (!scriptUrl) return alert("Vui lòng dán Webhook URL của Google Apps Script!");
-      localStorage.setItem('CAMP_GOOGLE_SCRIPT_URL', scriptUrl);
-      const statusEl = document.getElementById('driveStatusMsg');
-      statusEl.innerHTML = '<span style="color:var(--primary); font-weight:bold;">⏳ Đang truyền dữ liệu vào thư mục Google Drive...</span>';
-
-      const payload = { updatedAt: new Date().toISOString(), rowNames, db, retiredList, journals: getJournalsStorage() };
+    async function reverseGeocodeLabel(lat, lon) {
       try {
-        const response = await fetch(scriptUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const result = await response.json();
-        if (result && result.status === 'success') {
-          statusEl.innerHTML = `<b style="color:var(--green);">✓ Đã lưu thành công vào Google Drive!</b><br><a href="${result.fileUrl}" target="_blank" style="color:var(--primary); text-decoration:underline;">Xem file trên Drive</a>`;
-          alert("✓ Sao lưu dữ liệu vào Google Drive thành công!");
-        } else throw new Error(result.message || "Lỗi phản hồi");
-      } catch (err) {
-        statusEl.innerHTML = `<span style="color:var(--red);">⚠️ Đã tự động sao lưu file về máy...</span>`;
-        backupJsonDatabase();
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&accept-language=vi`);
+        if (!res.ok) return lastWeatherCoords.label;
+        const j = await res.json();
+        return j?.address?.city || j?.address?.town || j?.address?.county || j?.address?.state || lastWeatherCoords.label;
+      } catch (e) {
+        return lastWeatherCoords.label;
       }
     }
 
-    /* ==========================================================================
-       4. CƠ SỞ DỮ LIỆU & QUẢN LÝ PHÒNG
-       ========================================================================== */
-    async function triggerMobileDownload(blob, filename) {
+    async function fetchLiveWeather(lat = lastWeatherCoords.lat, lon = lastWeatherCoords.lon, locationLabel = lastWeatherCoords.label) {
+      const pInfo = getTimePeriodInfo();
+      applyWeatherDisplay({ icon: pInfo.defaultIcon, label: 'Đang cập nhật...', period: pInfo.period, cls: pInfo.cls, night: pInfo.night, location: locationLabel });
+      if (!navigator.onLine) return;
       try {
-        const file = new File([blob], filename, { type: blob.type });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: filename });
-          return;
-        }
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=Asia%2FBangkok`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        const cur = data?.current;
+        if (!cur) return;
+        const mapped = mapWeatherCode(cur.weather_code, cur.is_day === 1);
+        const temp = typeof cur.temperature_2m === 'number' ? `${Math.round(cur.temperature_2m)}°C · ` : '';
+        applyWeatherDisplay({ ...mapped, label: `${temp}${mapped.label}`, location: locationLabel });
       } catch (e) {}
-      try {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.style.display = 'none';
-        a.href = url; a.download = filename; document.body.appendChild(a); a.click();
-        setTimeout(() => { document.body.removeChild(a); window.URL.revokeObjectURL(url); }, 2000);
-      } catch (err) { alert("Không thể lưu file: " + err.message); }
     }
 
-    const TOTAL_ROWS = 2; const ROOMS_PER_ROW = 15; const CAPACITY = 20;
-    let rowNames = { 1: "Dãy 1", 2: "Dãy 2" };
-
-    function buildDefault30Rooms() {
-      const initial = {};
-      for (let r = 1; r <= TOTAL_ROWS; r++) {
-        for (let p = 1; p <= ROOMS_PER_ROW; p++) {
-          const baseKey = `R${r}-P${String(p).padStart(2, '0')}`;
-          initial[baseKey] = { key: baseKey, row: r, no: p, isLocked: false, isModified: false, damage: [], customNote: '', workers: [] };
-        }
-      }
-      return initial;
+    function startContinuousGpsWeather() {
+      fetchLiveWeather();
+      if (!('geolocation' in navigator)) return;
+      if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = navigator.geolocation.watchPosition(async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(4));
+        const lon = Number(pos.coords.longitude.toFixed(4));
+        const moved = Math.hypot(lat - lastWeatherCoords.lat, lon - lastWeatherCoords.lon) > 0.02;
+        const label = moved ? await reverseGeocodeLabel(lat, lon) : lastWeatherCoords.label;
+        lastWeatherCoords = { lat, lon, label };
+        fetchLiveWeather(lat, lon, label);
+      }, () => {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
+      setInterval(() => fetchLiveWeather(), 10 * 60 * 1000);
     }
 
-    let db = buildDefault30Rooms(); let retiredList = []; let curRoomId = null; let transferringWorkerIdx = null;
-    let localStream = null; let isScanning = false; let lastScanTime = 0; let pressTimer = null; let isLongPressTriggered = false;
-    const DAMAGE_TAGS = ['Phòng bẩn / Chưa dọn', 'Hỏng Quạt', 'Hỏng Điện', 'Hỏng Điều Hòa', 'Hỏng Ổ Cắm'];
-
-    function cleanId(val) { return String(val || '').trim().replace(/\D/g, ''); }
-    function cleanEmp(val) { return String(val || '').trim().toLowerCase(); }
-    function countAbsentTimes(w) {
-      if (!w || !w.attendance || typeof w.attendance !== 'object') return 0;
-      return Object.values(w.attendance).filter(v => v === false).length;
-    }
-    function getRowPrefix(r) {
-      const name = (rowNames && rowNames[r]) ? String(rowNames[r]) : `Dãy ${r}`;
-      const numMatch = name.match(/\d+/); if (numMatch) return `D${numMatch[0]}`;
-      const charMatch = name.replace(/[^a-zA-Z]/g, '').toUpperCase(); if (charMatch) return `D${charMatch[0]}`;
-      return `D${r}`;
-    }
-    function getDisplayRoomId(r, p) { return `${getRowPrefix(r)}-P${String(p).padStart(2, '0')}`; }
-    function getTodayVN() {
-      const d = new Date(); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
-    }
-    function getLocalDateISO(dInput) {
-      let d = new Date(); if (dInput instanceof Date && !isNaN(dInput)) d = dInput;
-      else if (typeof dInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dInput)) return dInput;
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById('offlineToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 
-    function findDuplicateWorker(idCard, empId, excludeRoomKey = null, excludeWorkerIdx = null) {
-      const targetCard = cleanId(idCard); const targetEmp = cleanEmp(empId);
-      for (let r of Object.values(db)) {
-        if (!r || !Array.isArray(r.workers)) continue;
-        for (let i = 0; i < r.workers.length; i++) {
-          if (excludeRoomKey && r.key === excludeRoomKey && excludeWorkerIdx !== null && i === excludeWorkerIdx) continue;
-          const w = r.workers[i];
-          if (targetCard && cleanId(w.idCard) === targetCard) return `Số CCCD [${idCard}] đã tồn tại trong lán trại!\n(Đang ở: ${getDisplayRoomId(r.row, r.no)} - ${w.name})`;
-          if (targetEmp && cleanEmp(w.empId) === targetEmp) return `Mã NV [${empId}] đã được sử dụng!\n(Đang ở: ${getDisplayRoomId(r.row, r.no)} - ${w.name})`;
-        }
-      }
-      return null;
+    const IDB_NAME = 'LangVanDormDB';
+    const IDB_STORE = 'state';
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          if (!e.target.result.objectStoreNames.contains(IDB_STORE)) e.target.result.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function idbGet(key) {
+      const idb = await openIDB();
+      return new Promise((resolve) => {
+        const req = idb.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+    async function idbSet(key, val) {
+      const idb = await openIDB();
+      return new Promise((resolve) => {
+        const tx = idb.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
     }
 
-    function loadCustomRowNames() {
-      try {
-        const saved = localStorage.getItem('CAMP_CUSTOM_ROW_NAMES');
-        if (saved) { const parsed = JSON.parse(saved); if (parsed && parsed[1] && parsed[2]) rowNames = parsed; }
-      } catch (e) {}
-      updateRowNamesUI();
-    }
-    function updateRowNamesUI() {
-      const opt1 = document.getElementById('optFilterDay1'); const opt2 = document.getElementById('optFilterDay2');
-      if (opt1) opt1.innerText = `${rowNames[1]} (P01 - P15)`; if (opt2) opt2.innerText = `${rowNames[2]} (P01 - P15)`;
-    }
-    function openRenameRowModal() {
-      document.getElementById('txtCustomRow1').value = rowNames[1] || "Dãy 1";
-      document.getElementById('txtCustomRow2').value = rowNames[2] || "Dãy 2";
-      openModal('renameRowModal');
-    }
-    function saveCustomRowNames() {
-      const r1 = document.getElementById('txtCustomRow1').value.trim(); const r2 = document.getElementById('txtCustomRow2').value.trim();
-      if (!r1 || !r2) return alert("Vui lòng điền đủ tên cho cả 2 dãy!");
-      rowNames[1] = r1; rowNames[2] = r2;
-      localStorage.setItem('CAMP_CUSTOM_ROW_NAMES', JSON.stringify(rowNames));
-      updateRowNamesUI(); renderRooms(); populateTargetRooms(); closeModal('renameRowModal');
-    }
-    function resetCustomRowNames() {
-      rowNames[1] = "Dãy 1"; rowNames[2] = "Dãy 2";
-      localStorage.removeItem('CAMP_CUSTOM_ROW_NAMES');
-      updateRowNamesUI(); renderRooms(); populateTargetRooms(); closeModal('renameRowModal');
-    }
+    function buildRoomKey(rowId, idx) { return `${rowId}__${idx}`; }
+    function getRoomLabel(r) { return (r.customName && r.customName.trim()) ? r.customName.trim() : r.code; }
 
-    function loadOfflineData() {
-      loadCustomRowNames(); db = buildDefault30Rooms();
-      try {
-        const rawDb = localStorage.getItem('CAMP_OFFLINE_DB_30');
-        const rawRet = localStorage.getItem('CAMP_OFFLINE_RETIRED');
-        if (rawDb) {
-          const parsed = JSON.parse(rawDb);
-          if (parsed && typeof parsed === 'object') {
-            Object.keys(parsed).forEach(k => {
-              let targetKey = k;
-              if (k.startsWith('D1-')) targetKey = k.replace('D1-', 'R1-');
-              else if (k.startsWith('D2-')) targetKey = k.replace('D2-', 'R2-');
-              else if (/^D\d+-P\d+$/.test(k)) {
-                const parts = k.match(/^D(\d+)-P(\d+)$/);
-                if (parts) { const rNum = (parts[1] === String(rowNames[1]).replace(/\D/g, '') || parts[1] === "1") ? 1 : 2; targetKey = `R${rNum}-P${parts[2]}`; }
-              }
-              if (db[targetKey] && parsed[k]) {
-                db[targetKey].isLocked = !!parsed[k].isLocked; db[targetKey].isModified = !!parsed[k].isModified;
-                db[targetKey].damage = Array.isArray(parsed[k].damage) ? parsed[k].damage : [];
-                db[targetKey].customNote = parsed[k].customNote || ''; db[targetKey].workers = Array.isArray(parsed[k].workers) ? parsed[k].workers : [];
-              }
-            });
+    function ensureRoomsForLayout() {
+      if (!Array.isArray(layoutRows) || !layoutRows.length) layoutRows = createDefaultLayout();
+      const nextDb = {};
+      const overflowWorkers = [];
+
+      layoutRows.forEach((rowCfg, rIdx) => {
+        rowCfg.id = rowCfg.id || `ROW_${rIdx + 1}`;
+        rowCfg.name = String(rowCfg.name || `Dãy ${rIdx + 1}`).trim();
+        rowCfg.roomCount = Math.max(1, Math.min(200, Number(rowCfg.roomCount) || 10));
+        rowCfg.capacity = Math.max(1, Math.min(100, Number(rowCfg.capacity) || 20));
+        rowCfg.prefix = String(rowCfg.prefix || 'P').trim() || 'P';
+
+        for (let p = 1; p <= rowCfg.roomCount; p++) {
+          const key = buildRoomKey(rowCfg.id, p);
+          const code = `${rowCfg.prefix}${String(p).padStart(2, '0')}`;
+          const existing = db[key] || Object.values(db).find(x => x.rowId === rowCfg.id && x.no === p);
+          if (existing) {
+            existing.key = key;
+            existing.rowId = rowCfg.id;
+            existing.rowName = rowCfg.name;
+            existing.rowOrder = rIdx;
+            existing.no = p;
+            existing.code = code;
+            existing.capacity = rowCfg.capacity;
+            nextDb[key] = existing;
+          } else {
+            nextDb[key] = {
+              key, rowId: rowCfg.id, rowName: rowCfg.name, rowOrder: rIdx,
+              no: p, code, customName: '', capacity: rowCfg.capacity,
+              isLocked: false, damageReport: [], isModified: false, customNote: '',
+              workers: []
+            };
           }
         }
-        if (rawRet) retiredList = JSON.parse(rawRet);
-      } catch (e) {}
-      renderRooms(); populateTargetRooms(); updateDashboardStats();
-    }
-
-    function saveOfflineData() {
-      try {
-        localStorage.setItem('CAMP_OFFLINE_DB_30', JSON.stringify(db));
-        localStorage.setItem('CAMP_OFFLINE_RETIRED', JSON.stringify(retiredList));
-        updateDashboardStats(); return true;
-      } catch (e) { alert('Không lưu được dữ liệu offline (có thể bộ nhớ trình duyệt đã đầy). Hãy xuất file sao lưu JSON ngay, sau đó giải phóng dung lượng hoặc chuyển sang giải pháp lưu trữ bền vững.'); return false; }
-    }
-
-    function getJournalsStorage() {
-      try { const raw = localStorage.getItem('CAMP_DAILY_JOURNALS'); return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; }
-    }
-    function openJournalModal() {
-      const inp = document.getElementById('journalDateInput'); if (!inp.value) inp.value = getLocalDateISO();
-      loadJournalBySelectedDate(); openModal('dailyJournalModal');
-    }
-    function loadJournalBySelectedDate() {
-      const selDate = document.getElementById('journalDateInput').value || getLocalDateISO();
-      const parts = selDate.split('-'); const selDateVN = `${parts[2]}/${parts[1]}/${parts[0]}`;
-      let total = 0, inCount = 0, presentCount = 0, absentCount = 0;
-      Object.values(db).forEach(r => {
-        total += (r.workers || []).length;
-        (r.workers || []).forEach(w => {
-          if (w.joinDate === selDateVN) inCount++;
-          const att = w.attendance ? w.attendance[selDate] : null;
-          if (att === true) presentCount++; else if (att === false) absentCount++;
-        });
       });
-      const outCount = (retiredList || []).filter(w => w.retireDate === selDateVN).length;
-      document.getElementById('journalDaySummary').innerHTML = `<b>📊 Thống kê ngày ${selDateVN}:</b> Tổng quân số: <b>${total}</b> | Vào mới: <b style="color:var(--green);">+${inCount}</b> | Nghỉ việc: <b style="color:var(--red);">-${outCount}</b> | Điểm danh: <b style="color:var(--green);">${presentCount} có</b> / <b style="color:var(--red);">${absentCount} vắng</b>`;
-      const journals = getJournalsStorage();
-      document.getElementById('journalContentText').value = journals[selDate] || '';
-    }
-    function saveDailyJournal() {
-      const selDate = document.getElementById('journalDateInput').value || getLocalDateISO();
-      const content = document.getElementById('journalContentText').value.trim();
-      const journals = getJournalsStorage(); journals[selDate] = content;
-      localStorage.setItem('CAMP_DAILY_JOURNALS', JSON.stringify(journals)); alert(`✓ Đã lưu nhật ký ngày ${selDate}!`);
-    }
-    function clearDailyJournal() {
-      const selDate = document.getElementById('journalDateInput').value || getLocalDateISO();
-      if (!confirm(`Bạn có chắc muốn xóa nội dung nhật ký ngày ${selDate}?`)) return;
-      const journals = getJournalsStorage(); delete journals[selDate];
-      localStorage.setItem('CAMP_DAILY_JOURNALS', JSON.stringify(journals));
-      document.getElementById('journalContentText').value = '';
-    }
-    function printJournalNote() {
-      const selDate = document.getElementById('journalDateInput').value || getLocalDateISO();
-      const parts = selDate.split('-'); const selDateVN = `${parts[2]}/${parts[1]}/${parts[0]}`;
-      const content = document.getElementById('journalContentText').value.trim() || 'Không có ghi chép nội dung.';
-      const summary = document.getElementById('journalDaySummary').innerText;
-      const printWindow = window.open('', '_blank');
-      printWindow.document.write(`<!DOCTYPE html><html><head><title>Nhật Ký - ${selDateVN}</title><style>body { font-family: sans-serif; padding: 25px; line-height: 1.6; } h2 { color: #854d0e; border-bottom: 2px solid #eab308; } .box { background: #fefce8; padding: 10px; border-radius: 6px; } .content { white-space: pre-wrap; margin-top: 15px; }</style></head><body><h2>NHẬT KÝ NGÀY ${selDateVN}</h2><div class="box">${summary}</div><h3>Nội Dung:</h3><div class="content">${content}</div></body></html>`);
-      printWindow.document.close(); printWindow.focus(); setTimeout(() => { printWindow.print(); }, 250);
+
+      Object.values(db).forEach(oldRoom => {
+        if (!nextDb[oldRoom.key] && oldRoom.workers?.length) {
+          overflowWorkers.push(...oldRoom.workers);
+        }
+      });
+      if (overflowWorkers.length) {
+        for (const w of overflowWorkers) {
+          const target = Object.values(nextDb).find(r => !r.isLocked && r.workers.length < r.capacity);
+          if (target) { target.workers.push(w); target.isModified = true; }
+          else retiredList.unshift({ ...w, room: 'Quá tải khi giảm phòng', retireDate: getTodayVN() });
+        }
+      }
+      db = nextDb;
     }
 
-    function handleRoomTouchStart(key) {
-      isLongPressTriggered = false;
-      pressTimer = setTimeout(() => { isLongPressTriggered = true; if (navigator.vibrate) navigator.vibrate(60); openRoomNoteDialog(key); }, 500);
+    async function loadAppState() {
+      const [sLayout, sDb, sLogs, sRetired, sEvents] = await Promise.all([
+        idbGet('layoutRows'), idbGet('db'), idbGet('logs'), idbGet('retiredList'), idbGet('todayEvents')
+      ]);
+      layoutRows = Array.isArray(sLayout) && sLayout.length ? sLayout : createDefaultLayout();
+      db = sDb && typeof sDb === 'object' ? sDb : {};
+      logs = Array.isArray(sLogs) ? sLogs : [];
+      retiredList = Array.isArray(sRetired) ? sRetired : [];
+      const todayISO = getLocalDateISO();
+      if (sEvents && sEvents.date === todayISO) {
+        todayEvents = { date: todayISO, entries: Number(sEvents.entries) || 0, exits: Number(sEvents.exits) || 0 };
+      } else {
+        todayEvents = rebuildTodayEventsFromLogs(todayISO);
+      }
+      ensureRoomsForLayout();
+      const attDate = document.getElementById('attendanceDateInput');
+      if (attDate && !attDate.value) attDate.value = getLocalDateISO();
     }
-    function handleRoomTouchEnd() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
-    function handleRoomClick(key) { if (isLongPressTriggered) { isLongPressTriggered = false; return; } openRoom(key); }
-    function openRoomNoteDialog(key) {
-      const r = db[key]; if (!r) return;
-      document.getElementById('roomNoteKey').value = key;
-      document.getElementById('lblRoomNoteTitle').innerText = `${getDisplayRoomId(r.row, r.no)} (${rowNames[r.row] || 'Dãy ' + r.row})`;
-      document.getElementById('txtRoomQuickNote').value = r.customNote || '';
-      openModal('roomNoteModal');
+
+    async function persistState() {
+      await Promise.all([
+        idbSet('layoutRows', layoutRows),
+        idbSet('db', db),
+        idbSet('logs', logs.slice(0, 500)),
+        idbSet('retiredList', retiredList),
+        idbSet('todayEvents', todayEvents)
+      ]);
     }
-    function saveRoomQuickNote() {
-      const key = document.getElementById('roomNoteKey').value; if (!key || !db[key]) return;
-      db[key].customNote = document.getElementById('txtRoomQuickNote').value.trim();
-      db[key].isModified = true; saveOfflineData(); renderRooms(); closeModal('roomNoteModal');
+
+    function normalizeIdCard(v) {
+      if (v == null) return '';
+      const s = String(v).trim();
+      if (/e\+/i.test(s)) { const n = Number(s); if (Number.isFinite(n)) return n.toFixed(0).replace(/\D/g, ''); }
+      return s.replace(/\D/g, '');
     }
-    function clearRoomQuickNote() {
-      const key = document.getElementById('roomNoteKey').value; if (!key || !db[key]) return;
-      db[key].customNote = ''; db[key].isModified = true; saveOfflineData(); renderRooms(); closeModal('roomNoteModal');
+    function getLocalDateISO(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function getTodayVN() { return new Date().toLocaleDateString('vi-VN'); }
+    function escapeHtml(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function recordLog(action, detail) {
+      logs.unshift({ time: new Date().toLocaleString('vi-VN'), action, detail });
+      if (logs.length > 500) logs.pop();
+      persistState();
+    }
+
+    function openLayoutModal() { draftLayoutRows = JSON.parse(JSON.stringify(layoutRows)); renderLayoutTable(); openModal('layoutModal'); }
+    function renderLayoutTable() {
+      document.getElementById('layoutRowsBody').innerHTML = draftLayoutRows.map((row, idx) => {
+        const occ = Object.values(db).filter(r => r.rowId === row.id).reduce((s, r) => s + (r.workers?.length || 0), 0);
+        return `<tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td><input value="${escapeHtml(row.name)}" oninput="draftLayoutRows[${idx}].name=this.value"></td>
+          <td><input type="number" min="1" max="200" value="${row.roomCount}" oninput="draftLayoutRows[${idx}].roomCount=Number(this.value)||1"></td>
+          <td><input type="number" min="1" max="100" value="${row.capacity}" oninput="draftLayoutRows[${idx}].capacity=Number(this.value)||20"></td>
+          <td><input value="${escapeHtml(row.prefix||'P')}" oninput="draftLayoutRows[${idx}].prefix=this.value||'P'"></td>
+          <td><b>${occ}</b></td>
+          <td><div style="display:flex;gap:3px;">
+            <button onclick="moveDraftRow(${idx},-1)" class="btn" style="background:#e2e8f0;padding:3px 6px;">↑</button>
+            <button onclick="moveDraftRow(${idx},1)" class="btn" style="background:#e2e8f0;padding:3px 6px;">↓</button>
+            <button onclick="deleteDraftRow(${idx})" class="btn" style="background:#dc2626;color:#fff;padding:3px 6px;">×</button>
+          </div></td>
+        </tr>`;
+      }).join('');
+    }
+    function addCustomRow() {
+      const name = (document.getElementById('newRowName').value || '').trim() || `Dãy ${draftLayoutRows.length + 1}`;
+      draftLayoutRows.push({
+        id: `ROW_${Date.now()}_${Math.random().toString(36).slice(2,5)}`, name,
+        roomCount: Math.max(1, Math.min(200, Number(document.getElementById('newRowRoomCount').value) || 10)),
+        capacity: Math.max(1, Math.min(100, Number(document.getElementById('newRowCapacity').value) || 20)),
+        prefix: (document.getElementById('newRowPrefix').value || 'P').trim() || 'P'
+      });
+      document.getElementById('newRowName').value = '';
+      renderLayoutTable();
+    }
+    function autoGenerate4000Layout() { draftLayoutRows = createDefaultLayout(); renderLayoutTable(); }
+    function resetDefaultLayout() { draftLayoutRows = createDefaultLayout(); renderLayoutTable(); }
+    function moveDraftRow(idx, dir) {
+      const t = idx + dir; if (t < 0 || t >= draftLayoutRows.length) return;
+      const [item] = draftLayoutRows.splice(idx, 1); draftLayoutRows.splice(t, 0, item); renderLayoutTable();
+    }
+    function deleteDraftRow(idx) {
+      if (draftLayoutRows.length <= 1) return;
+      const row = draftLayoutRows[idx];
+      const occ = Object.values(db).filter(r => r.rowId === row.id).reduce((s, r) => s + (r.workers?.length || 0), 0);
+      if (occ > 0 && !confirm(`Xóa "${row.name}" (đang có ${occ} người)?`)) return;
+      draftLayoutRows.splice(idx, 1); renderLayoutTable();
+    }
+    function saveLayoutConfig() {
+      layoutRows = JSON.parse(JSON.stringify(draftLayoutRows));
+      ensureRoomsForLayout();
+      populateFiltersAndSelects();
+      recordLog('Cấu hình sơ đồ', `${layoutRows.length} dãy`);
+      persistState();
+      closeModal('layoutModal');
+      renderRooms();
+      toast('Đã cập nhật sơ đồ');
+    }
+
+    function populateFiltersAndSelects() {
+      const selRow = document.getElementById('selRowFilter');
+      const cur = selRow.value;
+      selRow.innerHTML = `<option value="ALL">Tất cả Dãy (${layoutRows.length})</option>` +
+        layoutRows.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${r.roomCount}P)</option>`).join('');
+      if ([...selRow.options].some(o => o.value === cur)) selRow.value = cur;
+
+      const rowOpts = layoutRows.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`).join('');
+      const impRow = document.getElementById('importRowSelect'); if (impRow) impRow.innerHTML = rowOpts;
+      const trRow = document.getElementById('transferRowSelect'); if (trRow) trRow.innerHTML = rowOpts;
+      populateTargetRoomSelects();
+    }
+
+    function populateTargetRoomSelects() {
+      const opts = Object.values(db).sort((a,b) => a.rowOrder - b.rowOrder || a.no - b.no)
+        .filter(r => !r.isLocked && (r.workers?.length || 0) < r.capacity)
+        .map(r => `<option value="${escapeHtml(r.key)}">${escapeHtml(r.rowName)} · ${escapeHtml(getRoomLabel(r))} (Còn ${r.capacity - r.workers.length})</option>`).join('');
+      const gTarget = document.getElementById('gTargetRoom'); if (gTarget) gTarget.innerHTML = opts;
+      const startSel = document.getElementById('importRoomStartSelect'); if (startSel) startSel.innerHTML = opts;
+    }
+
+    function roomMatchesStatus(room, status) {
+      const c = room.workers?.length || 0;
+      if (status === 'DIRTY') return (room.damageReport || []).length > 0;
+      if (status === 'PINK') return !!room.isModified;
+      if (status === 'FULL') return c >= room.capacity;
+      if (status === 'AVAILABLE') return !room.isLocked && c < room.capacity;
+      if (status === 'DAMAGE') return (room.damageReport || []).some(x => x !== 'Phòng bẩn / Chưa dọn');
+      return true;
     }
 
     function renderRooms(matchedKeys = null) {
-      const grid = document.getElementById('roomGrid'); if (!grid) return;
-      const dayFilter = document.getElementById('selDayFilter')?.value || 'ALL';
-      const statusFilter = document.getElementById('selStatusFilter')?.value || 'ALL';
+      const container = document.getElementById('roomGridContainer');
+      const selectedRow = document.getElementById('selRowFilter').value;
+      const status = document.getElementById('selRoomStatusFilter').value;
       const matchedSet = matchedKeys ? new Set(matchedKeys) : null;
 
-      const rooms = Object.values(db).filter(r => {
-        if (!r) return false;
-        if (matchedSet && !matchedSet.has(r.key)) return false;
-        if (dayFilter !== 'ALL' && String(r.row) !== dayFilter) return false;
-        const count = r.workers ? r.workers.length : 0;
-        if (statusFilter === 'AVAILABLE') return !r.isLocked && count < CAPACITY;
-        if (statusFilter === 'FULL') return count >= CAPACITY;
-        if (statusFilter === 'ABSENT_WARN') return (r.workers || []).some(w => countAbsentTimes(w) >= 3);
-        if (statusFilter === 'DIRTY') return (r.damage || []).includes('Phòng bẩn / Chưa dọn');
-        if (statusFilter === 'DAMAGE') return (r.damage || []).some(x => x !== 'Phòng bẩn / Chưa dọn');
-        return true;
+      const roomsByRow = new Map();
+      Object.values(db).sort((a,b) => a.rowOrder - b.rowOrder || a.no - b.no).forEach(r => {
+        if (selectedRow !== 'ALL' && r.rowId !== selectedRow && !matchedSet) return;
+        if (!roomMatchesStatus(r, status)) return;
+        if (matchedSet && !matchedSet.has(r.key)) return;
+        if (!roomsByRow.has(r.rowId)) roomsByRow.set(r.rowId, { rowName: r.rowName, rooms: [] });
+        roomsByRow.get(r.rowId).rooms.push(r);
       });
 
-      if (!rooms.length) { grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:30px; color:#64748b;">Không tìm thấy phòng phù hợp.</div>`; return; }
+      if (!roomsByRow.size) {
+        container.innerHTML = `<div style="text-align:center;padding:30px;color:#64748b;border:1px dashed #cbd5e1;border-radius:6px;">Không có phòng phù hợp.</div>`;
+        updateDashboardStats();
+        return;
+      }
 
-      grid.innerHTML = rooms.map(r => {
-        const count = r.workers ? r.workers.length : 0;
-        let cls = 'status-white';
-        if (r.isLocked) cls = 'status-lock';
-        else if (count >= CAPACITY) cls = 'status-full';
-        else if (r.isModified) cls = 'status-pink';
-        else if (count > 0) cls = 'status-occupied';
-
-        const isDirty = (r.damage || []).includes('Phòng bẩn / Chưa dọn');
-        const damages = (r.damage || []).filter(x => x !== 'Phòng bẩn / Chưa dọn');
-        const hasAbsent3 = (r.workers || []).some(w => countAbsentTimes(w) >= 3);
-
-        const absentWarnTag = hasAbsent3 ? `<div class="room-absent-alert">⚠️ Vắng ≥ 3</div>` : '';
-        const dirtyTag = isDirty ? `<div class="room-dirty-alert">🧹 Bẩn</div>` : '';
-        const damageTag = damages.length ? `<div class="room-absent-alert">🛠 Hỏng</div>` : '';
-        const noteTag = r.customNote ? `<div class="room-custom-note">📌 ${r.customNote}</div>` : '';
-        const pct = Math.min(100, Math.round((count / CAPACITY) * 100));
-
-        return `
-          <div class="room-card ${cls}" onclick="handleRoomClick('${r.key}')" onmousedown="handleRoomTouchStart('${r.key}')" onmouseup="handleRoomTouchEnd()" ontouchstart="handleRoomTouchStart('${r.key}')" ontouchend="handleRoomTouchEnd()" oncontextmenu="event.preventDefault(); openRoomNoteDialog('${r.key}');">
-            <div>
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span class="room-title" style="font-size:0.9rem; font-weight:800;">${getDisplayRoomId(r.row, r.no)}</span>
-                <span class="badge-tag">${r.isLocked ? 'KHO' : `${count}/${CAPACITY}`}</span>
-              </div>
-              <div class="progress-bar-bg"><div class="progress-bar-fill ${count >= CAPACITY ? 'full' : ''}" style="width: ${pct}%;"></div></div>
-              <div style="font-size:0.66rem; color:#64748b;">${rowNames[r.row] || 'Dãy ' + r.row} - P${r.no}</div>
+      container.innerHTML = [...roomsByRow.entries()].map(([, grp]) => {
+        const totalInRow = grp.rooms.reduce((s, r) => s + (r.workers?.length || 0), 0);
+        const capInRow = grp.rooms.reduce((s, r) => s + r.capacity, 0);
+        const pctRow = capInRow ? Math.round((totalInRow / capInRow) * 100) : 0;
+        const cardsHtml = grp.rooms.map(r => {
+          const c = r.workers?.length || 0;
+          const label = getRoomLabel(r);
+          let cls = 'status-white';
+          if (r.isLocked) cls = 'status-lock';
+          else if (c >= r.capacity) cls = 'status-full';
+          else if (r.isModified) cls = 'status-pink';
+          else if (c > 0) cls = 'status-occupied';
+          const isDirty = (r.damageReport || []).includes('Phòng bẩn / Chưa dọn');
+          const damages = (r.damageReport || []).filter(x => x !== 'Phòng bẩn / Chưa dọn');
+          return `<div class="room-card ${cls}"
+            onmousedown="startLongPress('${r.key}')" onmouseup="cancelLongPress()"
+            ontouchstart="startLongPress('${r.key}')" ontouchend="cancelLongPress()"
+            onclick="handleRoomClick('${r.key}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:2px;">
+              <div class="room-title" style="font-weight:800;font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(label)}</div>
+              <span class="badge-tag">${r.isLocked ? 'KHO' : `${c}/${r.capacity}`}</span>
             </div>
-            <div>${absentWarnTag}${dirtyTag}${damageTag}${noteTag}</div>
+            ${isDirty ? `<div class="room-dirty-alert">Chưa dọn</div>` : ''}
+            ${damages.length ? `<div class="room-absent-alert">${escapeHtml(damages.join(', '))}</div>` : ''}
+            ${r.customNote ? `<div class="room-custom-note">${escapeHtml(r.customNote)}</div>` : ''}
+          </div>`;
+        }).join('');
+        return `<div class="row-section">
+          <div class="row-header">
+            <div class="row-header-title">${escapeHtml(grp.rowName)} <span class="badge-tag">${grp.rooms.length} phòng</span></div>
+            <div class="row-header-meta">Quân số: <b>${totalInRow}</b>/${capInRow} (${pctRow}%)</div>
           </div>
-        `;
+          <div class="room-grid">${cardsHtml}</div>
+        </div>`;
       }).join('');
       updateDashboardStats();
     }
 
     function updateDashboardStats() {
-      let total = 0, male = 0, female = 0, dirty = 0, full = 0, empty = 0, enteredToday = 0;
-      const today = getTodayVN(); const warnAbsentWorkers = [];
-      Object.values(db).forEach(r => {
-        const count = r.workers ? r.workers.length : 0;
-        total += count;
-        if ((r.damage || []).length > 0) dirty++;
-        if (count >= CAPACITY) full++; else empty++;
-        (r.workers || []).forEach(w => {
-          if (w.gender === 'Nữ') female++; else male++;
-          if (w.joinDate === today) enteredToday++;
-          const absCount = countAbsentTimes(w);
-          if (absCount >= 3) warnAbsentWorkers.push({ name: w.name, room: getDisplayRoomId(r.row, r.no), times: absCount });
-        });
+      const rooms = Object.values(db);
+      const totalCap = rooms.reduce((s, r) => s + r.capacity, 0);
+      let total = 0, male = 0, female = 0, enteredToday = 0, dirty = 0, modRooms = 0, fullRooms = 0, availRooms = 0;
+      ensureTodayEventsBucket();
+      rooms.forEach(r => {
+        const c = r.workers?.length || 0;
+        total += c;
+        if (r.isModified) modRooms++;
+        if ((r.damageReport || []).length > 0) dirty++;
+        if (!r.isLocked) { if (c >= r.capacity) fullRooms++; else availRooms++; }
+        (r.workers || []).forEach(w => { if (w.gender === 'Nữ') female++; else male++; });
       });
-      const retiredToday = (retiredList || []).filter(w => w.retireDate === today).length;
-      const diffToday = enteredToday - retiredToday;
-      const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
-      setText('statOcc', `${Math.round((total / 600) * 100)}%`);
-      setText('statTotal', `${total}/600`);
-      setText('statToday', enteredToday > 0 ? `+${enteredToday}` : enteredToday);
-      setText('statRetiredToday', retiredToday > 0 ? `-${retiredToday}` : retiredToday);
-      const diffEl = document.getElementById('statDiffToday');
-      if (diffEl) {
-        diffEl.innerText = diffToday > 0 ? `+${diffToday}` : diffToday;
-        diffEl.style.color = diffToday > 0 ? "var(--green)" : (diffToday < 0 ? "var(--red)" : "#64748b");
+      enteredToday = todayEvents.entries;
+      const retiredToday = todayEvents.exits;
+      const diff = enteredToday - retiredToday;
+      const occ = totalCap ? Math.round((total / totalCap) * 1000) / 10 : 0;
+
+      document.getElementById('lblLayoutSummary').textContent = `${layoutRows.length} Dãy · ${rooms.length} Phòng · ${totalCap} Chỗ`;
+      document.getElementById('statOcc').textContent = `${occ}%`;
+      document.getElementById('statTotal').textContent = `${total}/${totalCap}`;
+      document.getElementById('statToday').textContent = enteredToday > 0 ? `+${enteredToday}` : '0';
+      document.getElementById('statRetiredToday').textContent = retiredToday > 0 ? `-${retiredToday}` : '0';
+      document.getElementById('statDiffToday').textContent = diff > 0 ? `+${diff}` : `${diff}`;
+      document.getElementById('statGender').innerHTML = `${male}/<span style="color:var(--red);">${female}</span>`;
+      document.getElementById('statRoomStatus').innerHTML = `${availRooms}/<span style="color:var(--red);">${fullRooms}</span>`;
+      document.getElementById('statDirty').textContent = dirty;
+      document.getElementById('statMod').textContent = modRooms;
+    }
+
+    function startLongPress(key) {
+      isLongPressTriggered = false; activeLongPressRoomKey = key;
+      longPressTimer = setTimeout(() => {
+        isLongPressTriggered = true;
+        const r = db[key]; if (!r) return;
+        document.getElementById('noteModalRoomTitle').textContent = `Ghi chú: ${r.rowName} · ${getRoomLabel(r)}`;
+        document.getElementById('txtQuickRoomNote').value = r.customNote || '';
+        openModal('roomNoteModal');
+      }, 550);
+    }
+    function cancelLongPress() { clearTimeout(longPressTimer); }
+    function handleRoomClick(key) { if (isLongPressTriggered) { isLongPressTriggered = false; return; } openRoomModal(key); }
+    function saveQuickRoomNote() {
+      const r = db[activeLongPressRoomKey]; if (!r) return;
+      r.customNote = document.getElementById('txtQuickRoomNote').value.trim(); r.isModified = true;
+      persistState(); closeModal('roomNoteModal'); renderRooms(); toast('Đã lưu ghi chú');
+    }
+    function clearQuickRoomNote() {
+      const r = db[activeLongPressRoomKey]; if (!r) return;
+      r.customNote = ''; persistState(); closeModal('roomNoteModal'); renderRooms();
+    }
+
+    function openRoomModal(key) {
+      const r = db[key]; if (!r) return;
+      curRoomKey = key;
+      document.getElementById('roomModalTitle').textContent = `${r.rowName} · ${getRoomLabel(r)} (${r.workers.length}/${r.capacity})`;
+      document.getElementById('txtRoomCustomName').value = r.customName || '';
+      document.getElementById('curRoomCap').textContent = r.capacity;
+      document.getElementById('btnLock').textContent = r.isLocked ? 'Mở phòng' : 'Khóa kho';
+      document.getElementById('roomInputContainer').style.display = 'none';
+      updateDamageTagButtons(); renderWorkersInRoom(); openModal('roomModal');
+    }
+    function saveRoomCustomName() {
+      const r = db[curRoomKey]; if (!r) return;
+      r.customName = document.getElementById('txtRoomCustomName').value.trim();
+      r.isModified = true; persistState();
+      document.getElementById('roomModalTitle').textContent = `${r.rowName} · ${getRoomLabel(r)} (${r.workers.length}/${r.capacity})`;
+      populateTargetRoomSelects(); renderRooms(); toast('Đã đổi tên phòng');
+    }
+    function resetRoomCustomName() {
+      const r = db[curRoomKey]; if (!r) return;
+      r.customName = ''; document.getElementById('txtRoomCustomName').value = '';
+      persistState();
+      document.getElementById('roomModalTitle').textContent = `${r.rowName} · ${getRoomLabel(r)} (${r.workers.length}/${r.capacity})`;
+      populateTargetRoomSelects(); renderRooms();
+    }
+
+    function toggleWorkerForm() { const el = document.getElementById('roomInputContainer'); el.style.display = el.style.display === 'none' ? 'block' : 'none'; }
+    function isIdCardDuplicate(idCard) {
+      const clean = normalizeIdCard(idCard); if (!clean) return false;
+      for (const r of Object.values(db)) {
+        if ((r.workers || []).some(w => normalizeIdCard(w.idCard) === clean)) return `${r.rowName} ${getRoomLabel(r)}`;
       }
-      const gEl = document.getElementById('statGender'); if (gEl) gEl.innerHTML = `${male}/<span style="color:var(--red);">${female}</span>`;
-      const rEl = document.getElementById('statRoomStatus'); if (rEl) rEl.innerHTML = `${empty}/<span style="color:var(--red);">${full}</span>`;
-      setText('statDirty', dirty); setText('statWarnAbs', warnAbsentWorkers.length);
-      const alertBar = document.getElementById('absenceAlertBar');
-      const alertContent = document.getElementById('absenceAlertContent');
-      if (warnAbsentWorkers.length > 0) {
-        alertBar.style.display = 'block';
-        alertContent.innerHTML = warnAbsentWorkers.map(item => `• <b>${item.name}</b> (${item.room}): <span style="color:#dc2626; font-weight:bold;">Vắng ${item.times} lần</span>`).join('<br>');
-      } else alertBar.style.display = 'none';
+      return false;
     }
-
-    function openRoom(key) {
-      curRoomId = key; const r = db[key];
-      document.getElementById('roomModalTitle').innerText = `Phòng: ${getDisplayRoomId(r.row, r.no)} (${rowNames[r.row] || 'Dãy ' + r.row})`;
-      document.getElementById('btnLock').innerText = r.isLocked ? '🔓 Mở Phòng' : '🔒 Khóa Phòng';
-      document.getElementById('attDateInput').value = getLocalDateISO();
-      document.getElementById('addWorkerBox').style.display = 'none';
-      renderDamageTags(); renderWorkersInRoom(); openModal('roomModal');
-    }
-
-    function renderDamageTags() {
-      const r = db[curRoomId]; const box = document.getElementById('damageTagsBox');
-      box.innerHTML = DAMAGE_TAGS.map(t => {
-        const active = (r.damage || []).includes(t);
-        return `<button onclick="toggleDamageTag('${t}')" style="background:${active ? '#dc2626' : '#ffffff'}; color:${active ? '#ffffff' : '#334155'}; border:1px solid #cbd5e1; border-radius:3px; padding:2px 5px; font-size:0.68rem; cursor:pointer; font-weight:700;">${t}</button>`;
-      }).join('');
-    }
-    function toggleDamageTag(tag) {
-      const r = db[curRoomId]; r.damage = r.damage || [];
-      const idx = r.damage.indexOf(tag);
-      if (idx > -1) r.damage.splice(idx, 1); else { r.damage.push(tag); r.isModified = true; }
-      saveOfflineData(); renderDamageTags(); renderRooms();
-    }
-    function toggleLockRoom() {
-      const r = db[curRoomId];
-      if (!r.isLocked && r.workers.length > 0) return alert("Chỉ có thể khóa khi phòng trống!");
-      r.isLocked = !r.isLocked; saveOfflineData();
-      document.getElementById('btnLock').innerText = r.isLocked ? '🔓 Mở Phòng' : '🔒 Khóa Phòng'; renderRooms();
+    function addWorkerDirect() {
+      const r = db[curRoomKey]; if (!r) return;
+      const name = document.getElementById('rName').value.trim();
+      const idCard = normalizeIdCard(document.getElementById('rIdCard').value);
+      if (!name || !idCard) return toast('Thiếu Họ tên hoặc CCCD');
+      if (r.workers.length >= r.capacity) return toast('Phòng đã đầy');
+      const dup = isIdCardDuplicate(idCard); if (dup) return toast(`Trùng CCCD tại ${dup}`);
+      r.workers.push({
+        empId: document.getElementById('rEmpId').value.trim(), name, idCard,
+        gender: document.getElementById('rGender').value, dob: document.getElementById('rDob').value.trim(),
+        phone: document.getElementById('rPhone').value.trim(), address: document.getElementById('rAddress').value.trim(),
+        note: document.getElementById('rNote').value.trim(), attendanceHistory: {}, joinDate: getTodayVN(), leaveDate: ''
+      });
+      r.isModified = true; recordMovementEvent('ENTRY', 1); recordLog('Thêm CN', `${name} -> ${r.rowName} ${getRoomLabel(r)}`);
+      ['rEmpId','rName','rIdCard','rDob','rPhone','rAddress','rNote'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('roomInputContainer').style.display = 'none';
+      document.getElementById('roomModalTitle').textContent = `${r.rowName} · ${getRoomLabel(r)} (${r.workers.length}/${r.capacity})`;
+      renderWorkersInRoom(); renderRooms(); toast('Đã thêm');
     }
 
     function renderWorkersInRoom() {
-      const r = db[curRoomId]; if (!r) return;
-      document.getElementById('curRoomCount').innerText = r.workers.length;
-      const curDate = document.getElementById('attDateInput').value || getLocalDateISO();
-      const tbody = document.getElementById('workerTableBody');
-      if (!r.workers.length) { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#94a3b8; padding:10px;">Phòng chưa có công nhân.</td></tr>`; return; }
-
+      const r = db[curRoomKey]; if (!r) return;
+      const date = document.getElementById('attendanceDateInput').value || getLocalDateISO();
+      document.getElementById('curRoomCount').textContent = r.workers.length;
+      const tbody = document.getElementById('roomWorkersBody');
+      if (!r.workers.length) { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#64748b;padding:10px;">Phòng trống.</td></tr>`; return; }
       tbody.innerHTML = r.workers.map((w, idx) => {
-        const att = w.attendance ? w.attendance[curDate] : null;
-        let attText = att === true ? '<b style="color:var(--green);">Có</b>' : (att === false ? '<b style="color:var(--red);">Vắng</b>' : '<span style="color:#94a3b8;">-</span>');
-        const absCount = countAbsentTimes(w);
-        const warnBadge = absCount >= 3 ? `<span style="background:#fee2e2; color:#dc2626; border:1px solid #f87171; font-size:0.6rem; padding:1px 3px; border-radius:3px; margin-left:3px; font-weight:bold;">⚠️ ${absCount}</span>` : '';
-
-        return `
-          <tr>
-            <td><span style="font-weight:bold; color:#475569;">${w.empId || '-'}</span></td>
-            <td><b>${w.name}</b> <small style="color:${w.gender === 'Nữ' ? 'var(--red)' : '#64748b'}">(${w.gender})</small>${warnBadge}</td>
-            <td>${w.idCard || '-'}</td>
-            <td style="max-width:120px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${w.address || '-'}</td>
-            <td style="text-align:center;">
-              <div style="display:flex; align-items:center; justify-content:center; gap:2px;">
-                ${attText}
-                <button onclick="setWorkerAtt(${idx}, true)" class="btn" style="background:#dcfce7; color:#166534; padding:2px 4px; font-size:0.62rem;">+ Có</button>
-                <button onclick="setWorkerAtt(${idx}, false)" class="btn" style="background:#fee2e2; color:#991b1b; padding:2px 4px; font-size:0.62rem;">- Vắng</button>
-              </div>
-            </td>
-            <td>${w.note ? `📌 ${w.note}` : '-'}</td>
-            <td style="text-align:center;"><button onclick="openTransferDialog(${idx})" class="btn" style="background:#0284c7; color:white; padding:2px 5px; font-size:0.62rem;">Chuyển</button></td>
-            <td style="text-align:center;">
-              <div style="display:flex; gap:2px; justify-content:center;">
-                <button onclick="openEditWorkerModal(${idx})" class="btn" style="background:#f59e0b; color:white; padding:2px 5px; font-size:0.62rem;">✏️ Sửa</button>
-                <button onclick="retireWorker(${idx})" class="btn btn-danger" style="padding:2px 5px; font-size:0.62rem;">Nghỉ</button>
-              </div>
-            </td>
-          </tr>
-        `;
+        const att = w.attendanceHistory?.[date];
+        const badge = att === true ? '<span class="att-badge att-present">Có</span>' : att === false ? '<span class="att-badge att-absent">Vắng</span>' : '<span class="att-badge att-none">-</span>';
+        return `<tr>
+          <td>${escapeHtml(w.empId||'-')}</td>
+          <td><b class="${w.gender==='Nữ'?'female-row':''}" ondblclick="editWorkerModalOpen(${idx})">${escapeHtml(w.name)}</b></td>
+          <td>${escapeHtml(w.idCard||'-')}</td>
+          <td>${escapeHtml(w.address||'-')}</td>
+          <td><div class="att-box">${badge}
+            <button class="btn-att-action btn-att-yes" onclick="setWorkerAtt(${idx},true)">Có</button>
+            <button class="btn-att-action btn-att-no" onclick="setWorkerAtt(${idx},false)">Vắng</button>
+            <button class="btn-att-action btn-att-reset" onclick="setWorkerAtt(${idx},null)">↺</button>
+          </div></td>
+          <td>${escapeHtml(w.note||'-')}</td>
+          <td><button class="btn" style="background:#0284c7;color:#fff;padding:3px 7px;" onclick="openTransferModal(${idx})">Chuyển</button></td>
+          <td><button class="btn" style="background:#dc2626;color:#fff;padding:3px 7px;" onclick="confirmRetireWorker(${idx})">Nghỉ</button></td>
+        </tr>`;
       }).join('');
     }
-
-    function openEditWorkerModal(idx) {
-      const w = db[curRoomId].workers[idx];
-      document.getElementById('editWorkerIndex').value = idx;
-      document.getElementById('editEmpId').value = w.empId || ''; document.getElementById('editName').value = w.name || '';
-      document.getElementById('editGender').value = w.gender || 'Nam'; document.getElementById('editIdCard').value = w.idCard || '';
-      document.getElementById('editDob').value = w.dob || ''; document.getElementById('editPhone').value = w.phone || '';
-      document.getElementById('editAddress').value = w.address || ''; document.getElementById('editNote').value = w.note || '';
+    function setWorkerAtt(idx, val) {
+      const w = db[curRoomKey]?.workers?.[idx]; if (!w) return;
+      const d = document.getElementById('attendanceDateInput').value || getLocalDateISO();
+      w.attendanceHistory = w.attendanceHistory || {};
+      if (val === null) delete w.attendanceHistory[d]; else w.attendanceHistory[d] = val;
+      persistState(); renderWorkersInRoom();
+    }
+    function batchSetAttendance(val) {
+      const d = document.getElementById('attendanceDateInput').value || getLocalDateISO();
+      (db[curRoomKey]?.workers || []).forEach(w => { w.attendanceHistory = w.attendanceHistory || {}; w.attendanceHistory[d] = val; });
+      persistState(); renderWorkersInRoom();
+    }
+    function batchClearAttendance() {
+      const d = document.getElementById('attendanceDateInput').value || getLocalDateISO();
+      (db[curRoomKey]?.workers || []).forEach(w => { if (w.attendanceHistory) delete w.attendanceHistory[d]; });
+      persistState(); renderWorkersInRoom();
+    }
+    function toggleDamageTag(tag) {
+      const r = db[curRoomKey]; if (!r) return;
+      r.damageReport = r.damageReport || [];
+      const i = r.damageReport.indexOf(tag);
+      if (i > -1) r.damageReport.splice(i, 1); else { r.damageReport.push(tag); r.isModified = true; }
+      persistState(); updateDamageTagButtons(); renderRooms();
+    }
+    function updateDamageTagButtons() {
+      const tags = db[curRoomKey]?.damageReport || [];
+      const map = { Ban: 'Phòng bẩn / Chưa dọn', Quat: 'Hỏng Quạt', Dien: 'Hỏng Điện', DieuHoa: 'Hỏng Điều Hòa', OCam: 'Hỏng Ổ Cắm' };
+      Object.entries(map).forEach(([k, label]) => {
+        const el = document.getElementById('tag_' + k);
+        if (el) el.className = `tag-btn ${k==='Ban'?'tag-btn-warning':''} ${tags.includes(label)?'active':''}`;
+      });
+    }
+    function toggleLockRoom() {
+      const r = db[curRoomKey]; if (!r) return;
+      if (!r.isLocked && r.workers.length > 0) return toast('Chỉ khóa khi phòng trống');
+      r.isLocked = !r.isLocked; persistState(); openRoomModal(curRoomKey); renderRooms();
+    }
+    function confirmRetireWorker(idx) {
+      const r = db[curRoomKey]; const w = r?.workers?.[idx];
+      if (!w || !confirm(`Cho ${w.name} nghỉ việc?`)) return;
+      const removed = r.workers.splice(idx, 1)[0];
+      retiredList.unshift({ ...removed, room: `${r.rowName} ${getRoomLabel(r)}`, retireDate: getTodayVN() });
+      r.isModified = true; recordMovementEvent('EXIT', 1); recordLog('Nghỉ việc', removed.name);
+      renderWorkersInRoom(); renderRooms(); toast('Đã chuyển nghỉ việc');
+    }
+    function editWorkerModalOpen(idx) {
+      const w = db[curRoomKey]?.workers?.[idx]; if (!w) return;
+      document.getElementById('editWorkerIdx').value = idx;
+      document.getElementById('eEmpId').value = w.empId || ''; document.getElementById('eName').value = w.name || '';
+      document.getElementById('eGender').value = w.gender || 'Nam'; document.getElementById('eIdCard').value = w.idCard || '';
+      document.getElementById('eDob').value = w.dob || ''; document.getElementById('ePhone').value = w.phone || '';
+      document.getElementById('eAddress').value = w.address || ''; document.getElementById('eNote').value = w.note || '';
+      document.getElementById('eJoinDate').value = w.joinDate || ''; document.getElementById('eLeaveDate').value = w.leaveDate || '';
       openModal('editWorkerModal');
     }
-    function saveEditedWorker() {
-      const idx = parseInt(document.getElementById('editWorkerIndex').value, 10);
-      const name = document.getElementById('editName').value.trim(); const idCard = document.getElementById('editIdCard').value.trim();
-      const empId = document.getElementById('editEmpId').value.trim();
-      if (!name || !idCard) return alert("Họ tên và CCCD không được để trống!");
-      if (!/^\d{12}$/.test(cleanId(idCard))) return alert("Số CCCD phải đủ 12 chữ số!");
-      const dup = findDuplicateWorker(idCard, empId, curRoomId, idx); if (dup) return alert(dup);
-
-      const t = db[curRoomId].workers[idx];
-      t.empId = empId; t.name = name; t.gender = document.getElementById('editGender').value;
-      t.idCard = idCard; t.dob = document.getElementById('editDob').value.trim();
-      t.phone = document.getElementById('editPhone').value.trim(); t.address = document.getElementById('editAddress').value.trim();
-      t.note = document.getElementById('editNote').value.trim();
-      db[curRoomId].isModified = true; saveOfflineData(); renderWorkersInRoom(); renderRooms(); closeModal('editWorkerModal');
+    function saveWorkerAllEdit() {
+      const r = db[curRoomKey]; const idx = Number(document.getElementById('editWorkerIdx').value);
+      const w = r?.workers?.[idx]; if (!w) return;
+      const name = document.getElementById('eName').value.trim(); const idCard = normalizeIdCard(document.getElementById('eIdCard').value);
+      if (!name || !idCard) return toast('Thiếu Họ tên hoặc CCCD');
+      w.empId = document.getElementById('eEmpId').value.trim(); w.name = name; w.idCard = idCard;
+      w.gender = document.getElementById('eGender').value; w.dob = document.getElementById('eDob').value.trim();
+      w.phone = document.getElementById('ePhone').value.trim(); w.address = document.getElementById('eAddress').value.trim();
+      w.note = document.getElementById('eNote').value.trim(); w.joinDate = document.getElementById('eJoinDate').value.trim();
+      w.leaveDate = document.getElementById('eLeaveDate').value || '';
+      r.isModified = true; persistState(); closeModal('editWorkerModal'); renderWorkersInRoom(); renderRooms(); toast('Đã lưu');
     }
-
-    function toggleWorkerForm() {
-      const b = document.getElementById('addWorkerBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none';
+    function openTransferModal(idx) {
+      const r = db[curRoomKey]; const w = r?.workers?.[idx]; if (!w) return;
+      transferringWorkerIdx = idx;
+      document.getElementById('transferWorkerName').textContent = `${w.name} (${w.idCard})`;
+      document.getElementById('transferCurrentRoom').textContent = `${r.rowName} · ${getRoomLabel(r)}`;
+      document.getElementById('transferRowSelect').value = r.rowId;
+      updateTransferRoomList(); openModal('transferModal');
     }
-    function addWorkerDirect() {
-      const r = db[curRoomId]; if (r.workers.length >= CAPACITY) return alert("Phòng đã đủ 20 người!");
-      const name = document.getElementById('wName').value.trim(); const idCard = document.getElementById('wIdCard').value.trim();
-      const empId = document.getElementById('wEmpId').value.trim();
-      if (!name || !idCard) return alert("Vui lòng điền đủ Tên và CCCD!");
-      if (!/^\d{12}$/.test(cleanId(idCard))) return alert("CCCD phải đủ 12 chữ số!");
-      const dup = findDuplicateWorker(idCard, empId); if (dup) return alert(dup);
-
-      r.workers.push({
-        empId, name, idCard, gender: document.getElementById('wGender').value,
-        dob: document.getElementById('wDob').value.trim(), phone: document.getElementById('wPhone').value.trim(),
-        address: document.getElementById('wAddress').value.trim(), note: document.getElementById('wNote').value.trim(),
-        joinDate: getTodayVN(), attendance: {}
-      });
-      r.isModified = true; saveOfflineData(); renderWorkersInRoom(); renderRooms();
-      ['wEmpId', 'wName', 'wIdCard', 'wDob', 'wPhone', 'wAddress', 'wNote'].forEach(id => document.getElementById(id).value = '');
-      document.getElementById('addWorkerBox').style.display = 'none';
-    }
-    function setWorkerAtt(idx, status) {
-      const curDate = document.getElementById('attDateInput').value || getLocalDateISO();
-      const w = db[curRoomId].workers[idx]; w.attendance = w.attendance || {};
-      if (status === null) delete w.attendance[curDate]; else w.attendance[curDate] = status;
-      saveOfflineData(); renderWorkersInRoom();
-    }
-    function batchAttendance(status) {
-      const curDate = document.getElementById('attDateInput').value || getLocalDateISO();
-      db[curRoomId].workers.forEach(w => {
-        w.attendance = w.attendance || {};
-        if (status === null) delete w.attendance[curDate]; else w.attendance[curDate] = status;
-      });
-      saveOfflineData(); renderWorkersInRoom();
-    }
-    function retireWorker(idx) {
-      const r = db[curRoomId]; const w = r.workers[idx];
-      if (!confirm(`Xác nhận cho công nhân ${w.name} nghỉ việc?`)) return;
-      const removed = r.workers.splice(idx, 1)[0];
-      retiredList.unshift({
-        empId: removed.empId || "-", name: removed.name, idCard: removed.idCard, gender: removed.gender || "Nam",
-        address: removed.address || "-", room: getDisplayRoomId(r.row, r.no), joinDate: removed.joinDate || "-", retireDate: getTodayVN()
-      });
-      r.isModified = true; saveOfflineData(); renderWorkersInRoom(); renderRooms();
-    }
-
-    function populateTargetRooms() {
-      const selTransfer = document.getElementById('transferTargetSelect');
-      const selScan = document.getElementById('gTargetRoom');
-      if (selTransfer) selTransfer.innerHTML = ''; if (selScan) selScan.innerHTML = '';
-      Object.values(db).forEach(r => {
-        const count = r.workers ? r.workers.length : 0;
-        if (!r.isLocked && count < CAPACITY) {
-          const opt = document.createElement('option'); opt.value = r.key;
-          opt.innerText = `${getDisplayRoomId(r.row, r.no)} (${rowNames[r.row] || 'Dãy ' + r.row} - Còn ${CAPACITY - count} chỗ)`;
-          if (selTransfer) selTransfer.appendChild(opt); if (selScan) selScan.appendChild(opt.cloneNode(true));
-        }
-      });
-    }
-    function openTransferDialog(idx) {
-      transferringWorkerIdx = idx; populateTargetRooms();
-      document.getElementById('transferWorkerName').innerText = db[curRoomId].workers[idx].name; openModal('transferModal');
+    function updateTransferRoomList() {
+      const rowId = document.getElementById('transferRowSelect').value;
+      const sel = document.getElementById('transferTargetSelect');
+      const list = Object.values(db).filter(r => r.rowId === rowId && r.key !== curRoomKey && !r.isLocked && r.workers.length < r.capacity);
+      sel.innerHTML = list.length ? list.map(r => `<option value="${escapeHtml(r.key)}">${escapeHtml(getRoomLabel(r))} (Còn ${r.capacity - r.workers.length})</option>`).join('') : `<option value="">Hết chỗ</option>`;
     }
     function confirmTransferWorker() {
-      const targetKey = document.getElementById('transferTargetSelect').value;
-      if (!targetKey || targetKey === curRoomId) return alert("Vui lòng chọn phòng đến hợp lệ!");
-      const worker = db[curRoomId].workers.splice(transferringWorkerIdx, 1)[0];
-      db[targetKey].workers.push(worker); db[curRoomId].isModified = true; db[targetKey].isModified = true;
-      saveOfflineData(); closeModal('transferModal'); renderWorkersInRoom(); renderRooms();
-      alert(`Đã chuyển sang ${getDisplayRoomId(db[targetKey].row, db[targetKey].no)}!`);
+      const src = db[curRoomKey]; const dst = db[document.getElementById('transferTargetSelect').value];
+      if (!src || !dst || !src.workers[transferringWorkerIdx]) return;
+      const w = src.workers.splice(transferringWorkerIdx, 1)[0];
+      dst.workers.push(w); src.isModified = true; dst.isModified = true;
+      recordLog('Điều chuyển', `${w.name} -> ${dst.rowName} ${getRoomLabel(dst)}`);
+      closeModal('transferModal'); renderWorkersInRoom(); renderRooms(); toast('Đã chuyển phòng');
     }
 
-    function triggerPrintRoomList() {
-      const r = db[curRoomId]; if (!r) return;
-      const displayId = getDisplayRoomId(r.row, r.no);
-      let rowsHtml = (!r.workers || r.workers.length === 0) ? `<tr><td colspan="7" style="text-align:center; padding:15px;">Phòng trống.</td></tr>` :
-        r.workers.map((w, idx) => `<tr><td style="text-align:center;">${idx + 1}</td><td style="text-align:center;">${w.empId || '-'}</td><td><b>${w.name}</b></td><td style="text-align:center;">${w.gender || 'Nam'}</td><td style="text-align:center;">${w.idCard || '-'}</td><td style="text-align:center;">${w.phone || '-'}</td><td>${w.address || '-'}</td></tr>`).join('');
-      const printWindow = window.open('', '_blank');
-      printWindow.document.write(`<!DOCTYPE html><html><head><title>Danh Sách - ${displayId}</title><style>body { font-family: sans-serif; padding: 25px; line-height: 1.4; } h2 { text-align: center; color: #1e3a8a; } table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; } th, td { border: 1px solid #94a3b8; padding: 7px 5px; } th { background-color: #f8fafc; } .sig { margin-top: 40px; display: flex; justify-content: space-between; padding: 0 40px; text-align: center; }</style></head><body><h2>DANH SÁCH CÔNG NHÂN Ở PHÒNG: ${displayId}</h2><div style="text-align:center; font-size:13px; margin-bottom:15px;">Quân số: <b>${r.workers.length}/${CAPACITY}</b> | Ngày in: ${getTodayVN()}</div><table><thead><tr><th>STT</th><th>MÃ NV</th><th>HỌ VÀ TÊN</th><th>GIỚI TÍNH</th><th>SỐ CCCD</th><th>SỐ ĐT</th><th>ĐỊA CHỈ / QUÊ QUÁN</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="sig"><div><b>Người lập biểu</b><br><i>(Ký, họ tên)</i></div><div><b>Ban Quản Lý Lán Trại</b><br><i>(Ký, đóng dấu)</i></div></div></body></html>`);
-      printWindow.document.close(); printWindow.focus(); setTimeout(() => { printWindow.print(); }, 250);
+    function openImportModal() { toggleImportTarget(); document.getElementById('importPreviewBox').style.display = 'none'; pendingImportRows = []; openModal('importModal'); }
+    function toggleImportTarget() {
+      const m = document.getElementById('importModeSelect').value;
+      document.getElementById('importRowContainer').style.display = m === 'TARGET_ROW' ? 'flex' : 'none';
+      document.getElementById('importRoomContainer').style.display = m === 'TARGET_ROOM' ? 'flex' : 'none';
     }
-
-    /* ==========================================================================
-       5. BỘ GIẢI MÃ NÂNG CAO CHO CĂN CƯỚC MẪU MỚI (QR MẬT ĐỘ CAO + MRZ)
-       ========================================================================== */
-    function parseMrzBackOfNewId(text) {
-      if (!text) return null;
-      const clean = text.replace(/[ \t]/g, '').toUpperCase();
-      const lines = clean.split('\n').filter(l => l.length >= 25);
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (line.includes('IDVNM') || line.includes('VNM')) {
-          const matchId = line.match(/\d{12}/);
-          if (matchId) {
-            let idCard = matchId[0];
-            let name = '';
-            for (let j = i + 1; j < lines.length; j++) {
-              if (lines[j].includes('<<')) {
-                const parts = lines[j].split('<<');
-                name = parts.map(p => p.replace(/</g, ' ').trim()).filter(Boolean).join(' ');
-                break;
-              }
-            }
-            return { idCard, name: name || "Căn cước mới" };
-          }
-        }
-      }
-      return null;
-    }
-
-    function parseCccdData(raw) {
-      const parts = String(raw).split('|').map(s => s.trim());
-      if (parts.length >= 5) {
-        document.getElementById('gIdCard').value = parts[0];
-        document.getElementById('gName').value = parts[2] || parts[1];
-        let rawDob = parts[3] || "";
-        if (rawDob.length === 8) rawDob = `${rawDob.substr(0,2)}/${rawDob.substr(2,2)}/${rawDob.substr(4,4)}`;
-        document.getElementById('gDob').value = rawDob;
-        document.getElementById('gGender').value = (parts[4] && parts[4].toLowerCase().includes('nữ')) ? 'Nữ' : 'Nam';
-        if (parts[5]) document.getElementById('gAddress').value = parts[5];
-        alert(`✓ Đã quét thành công Căn cước!\n- CCCD: ${parts[0]}\n- Tên: ${parts[2] || parts[1]}`);
-      } else {
-        const digits = raw.match(/\d{12}/);
-        if (digits) {
-          document.getElementById('gIdCard').value = digits[0];
-          alert(`✓ Đã nhận diện số Căn cước: ${digits[0]}`);
-        } else {
-          document.getElementById('gIdCard').value = parts[0] || raw;
-        }
-      }
-    }
-
-    // Giải mã QR theo nhiều lượt: ảnh gốc, xám/tăng tương phản, đảo sáng-tối,
-    // và các góc xoay. Giới hạn kích thước để không làm treo điện thoại.
-    function multiAngleQrScan(img) {
-      if (typeof jsQR !== 'function') return null;
-      const srcW = img.naturalWidth || img.videoWidth || img.width;
-      const srcH = img.naturalHeight || img.videoHeight || img.height;
-      if (!srcW || !srcH) return null;
-      const MAX_SIDE = 1800;
-      const scale = Math.min(1, MAX_SIDE / Math.max(srcW, srcH));
-      const base = document.createElement('canvas');
-      base.width = Math.max(1, Math.round(srcW * scale));
-      base.height = Math.max(1, Math.round(srcH * scale));
-      const bctx = base.getContext('2d', { willReadFrequently: true });
-      bctx.drawImage(img, 0, 0, base.width, base.height);
-
-      const variants = [base];
-      // Tạo bản xám và tăng tương phản nhẹ, hữu ích khi ánh sáng yếu/ảnh bạc màu.
-      try {
-        const gray = document.createElement('canvas'); gray.width = base.width; gray.height = base.height;
-        const gctx = gray.getContext('2d', { willReadFrequently: true });
-        gctx.drawImage(base, 0, 0);
-        const id = gctx.getImageData(0, 0, gray.width, gray.height);
-        for (let i = 0; i < id.data.length; i += 4) {
-          const y = 0.299 * id.data[i] + 0.587 * id.data[i+1] + 0.114 * id.data[i+2];
-          const v = Math.max(0, Math.min(255, (y - 128) * 1.35 + 128));
-          id.data[i] = id.data[i+1] = id.data[i+2] = v;
-        }
-        gctx.putImageData(id, 0, 0); variants.push(gray);
-        const inv = document.createElement('canvas'); inv.width = gray.width; inv.height = gray.height;
-        const ictx = inv.getContext('2d', { willReadFrequently: true });
-        const invData = ictx.createImageData(id);
-        for (let i = 0; i < id.data.length; i += 4) {
-          const v = 255 - id.data[i]; invData.data[i] = invData.data[i+1] = invData.data[i+2] = v; invData.data[i+3] = 255;
-        }
-        ictx.putImageData(invData, 0, 0); variants.push(inv);
-      } catch (e) {}
-
-      const rotations = [0, 90, 180, 270];
-      for (const variant of variants) {
-        for (const angle of rotations) {
-          const rotated = document.createElement('canvas');
-          rotated.width = (angle === 90 || angle === 270) ? variant.height : variant.width;
-          rotated.height = (angle === 90 || angle === 270) ? variant.width : variant.height;
-          const ctx = rotated.getContext('2d', { willReadFrequently: true });
-          ctx.translate(rotated.width / 2, rotated.height / 2);
-          ctx.rotate(angle * Math.PI / 180);
-          ctx.drawImage(variant, -variant.width / 2, -variant.height / 2);
-          try {
-            const pixels = ctx.getImageData(0, 0, rotated.width, rotated.height);
-            const result = jsQR(pixels.data, rotated.width, rotated.height, { inversionAttempts: 'attemptBoth' });
-            if (result && result.data) return result;
-          } catch (e) {}
-        }
-      }
-      return null;
-    }
-
-    async function handleProcessHighDefImage(input) {
-      if (!input.files || !input.files[0]) return;
-      const msg = document.getElementById('camStatusMsg');
-      if (msg) msg.innerText = "⏳ Đang phân tích độ nét cao và giải mã CCCD...";
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = async () => {
-          let qrCode = multiAngleQrScan(img);
-          if (qrCode && qrCode.data) {
-            parseCccdData(qrCode.data);
-            if (msg) msg.innerText = "✓ Nhận diện thành công!";
-            return;
-          }
-
-          if (msg) msg.innerText = "⏳ Đang đọc dải mã vạch MRZ mặt sau...";
-          try {
-            if (typeof Tesseract !== 'undefined') {
-              const res = await Tesseract.recognize(img, 'vie+eng');
-              const text = res && res.data ? res.data.text : '';
-              const mrzData = parseMrzBackOfNewId(text);
-              if (mrzData && mrzData.idCard) {
-                document.getElementById('gIdCard').value = mrzData.idCard;
-                if (mrzData.name && mrzData.name !== "Căn cước mới") {
-                  document.getElementById('gName').value = mrzData.name;
-                }
-                alert(`✓ Đã đọc được Căn cước mới qua mã vạch!\n- Số CCCD: ${mrzData.idCard}\n- Họ tên: ${mrzData.name}`);
-                if (msg) msg.innerText = "✓ Nhận diện thành công!";
-                return;
-              } else {
-                const digits = text.match(/\d{12}/);
-                if (digits) {
-                  document.getElementById('gIdCard').value = digits[0];
-                  alert(`✓ Đã nhận diện số CCCD: ${digits[0]}`);
-                  if (msg) msg.innerText = "✓ Đã lấy được số CCCD!";
-                  return;
-                }
-              }
-            }
-          } catch (err) {}
-
-          alert("Ảnh chưa đủ nét. Hãy bấm 'Chụp đọc CCCD' lại gần hơn và đủ sáng!");
-          if (msg) msg.innerText = "Chụp lại ảnh nét hơn để nhận diện.";
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(input.files[0]);
-      input.value = "";
-    }
-
-    async function startLiveCameraStream() {
-      const video = document.getElementById('camVideo');
-      const msg = document.getElementById('camStatusMsg');
-      closeCameraStream();
-      if (msg) msg.innerText = "Đang kết nối camera Full HD...";
-
-      try {
-        localStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 }, focusMode: "continuous" }
-        });
-        video.srcObject = localStream;
-        await video.play();
-        isScanning = true; lastScanTime = performance.now();
-        if (msg) msg.innerText = "Đưa mã QR hoặc mặt sau thẻ vào khung.";
-        requestAnimationFrame(scanLiveVideo);
-      } catch (e) {
-        if (msg) msg.innerText = "Camera trực tiếp bị chặn. Bấm nút 'Chụp đọc CCCD' ở dưới!";
-      }
-    }
-
-    function scanLiveVideo(now) {
-      if (!isScanning) return;
-      const video = document.getElementById('camVideo');
-      const canvas = document.getElementById('qrCanvas');
-      if (typeof jsQR !== 'function') {
-        isScanning = false;
-        const msg = document.getElementById('camStatusMsg');
-        if (msg) msg.innerText = 'Không tải được thư viện giải mã QR. Hãy kết nối mạng để tải thư viện hoặc dùng ảnh chụp nếu đã có thư viện lưu sẵn.';
-        return;
-      }
-      // Quét khoảng 4 lần/giây để cân bằng tốc độ và nhiệt/pin điện thoại.
-      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && (now - lastScanTime > 240)) {
-        lastScanTime = now;
-        const vw = video.videoWidth, vh = video.videoHeight;
-        if (vw && vh) {
-          const scale = Math.min(1, 1280 / Math.max(vw, vh));
-          const outW = Math.max(1, Math.round(vw * scale));
-          const outH = Math.max(1, Math.round(vh * scale));
-          canvas.width = outW; canvas.height = outH;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          // Lượt 1: toàn khung hình để không bỏ sót QR nhỏ/lệch tâm.
-          ctx.drawImage(video, 0, 0, outW, outH);
-          try {
-            let pixels = ctx.getImageData(0, 0, outW, outH);
-            let code = jsQR(pixels.data, outW, outH, { inversionAttempts: 'attemptBoth' });
-            // Lượt 2: phóng vùng trung tâm khi QR nhỏ, nhưng vẫn giữ lượt toàn khung.
-            if (!code || !code.data) {
-              const cropW = Math.round(outW * 0.72), cropH = Math.round(outH * 0.72);
-              const cropX = Math.round((outW - cropW) / 2), cropY = Math.round((outH - cropH) / 2);
-              const crop = document.createElement('canvas'); crop.width = Math.min(1000, cropW * 2); crop.height = Math.min(1000, cropH * 2);
-              const cctx = crop.getContext('2d', { willReadFrequently: true });
-              cctx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, crop.width, crop.height);
-              pixels = cctx.getImageData(0, 0, crop.width, crop.height);
-              code = jsQR(pixels.data, crop.width, crop.height, { inversionAttempts: 'attemptBoth' });
-            }
-            if (code && code.data) {
-              isScanning = false; closeCameraStream();
-              if (navigator.vibrate) navigator.vibrate(80);
-              parseCccdData(code.data);
-              const msg = document.getElementById('camStatusMsg');
-              if (msg) msg.innerText = '✓ Đã đọc được mã. Vui lòng kiểm tra thông tin trước khi lưu.';
-              return;
-            }
-          } catch (err) {}
-        }
-      }
-      requestAnimationFrame(scanLiveVideo);
-    }
-
-    function saveQuickScanWorker() {
-      const targetKey = document.getElementById('gTargetRoom').value;
-      const name = document.getElementById('gName').value.trim();
-      const idCard = document.getElementById('gIdCard').value.trim();
-      const empId = document.getElementById('gEmpId').value.trim();
-
-      if (!targetKey || !db[targetKey]) return alert("Vui lòng chọn phòng!");
-      if (db[targetKey].isLocked) return alert("Phòng đang khóa!");
-      if ((db[targetKey].workers || []).length >= CAPACITY) return alert("Phòng đã đủ 20 người!");
-      if (!name || !idCard) return alert("Vui lòng nhập Tên và CCCD!");
-      if (!/^\d{12}$/.test(cleanId(idCard))) return alert("CCCD phải đủ 12 chữ số!");
-
-      const dup = findDuplicateWorker(idCard, empId); if (dup) return alert(dup);
-
-      db[targetKey].workers.push({
-        empId, name, idCard, gender: document.getElementById('gGender').value,
-        dob: document.getElementById('gDob').value.trim(), phone: document.getElementById('gPhone').value.trim(),
-        address: document.getElementById('gAddress').value.trim(), note: document.getElementById('gNote').value.trim(),
-        joinDate: getTodayVN(), attendance: {}
-      });
-      db[targetKey].isModified = true; saveOfflineData(); renderRooms(); closeGlobalScanner();
-      alert(`Đã lưu ${name} vào phòng!`);
-    }
-
-    function openGlobalScanner() {
-      populateTargetRooms();
-      ['gNote', 'gAddress'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-      openModal('globalScanModal');
-      startLiveCameraStream();
-    }
-    function closeCameraStream() {
-      isScanning = false;
-      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
-    }
-    function closeGlobalScanner() {
-      closeCameraStream(); closeModal('globalScanModal');
-    }
-
-    /* ==========================================================================
-       6. XUẤT EXCEL & SAO LƯU DỰ PHÒNG
-       ========================================================================== */
-    function exportDataExcel() {
-      if (typeof XLSX === 'undefined') return alert("Thư viện Excel chưa được tải xong!");
-      const todayISO = getLocalDateISO(); const todayVN = getTodayVN();
-      const currentRows = [];
-      let total = 0, male = 0, female = 0, dirty = 0, full = 0, empty = 0, enteredToday = 0, presentToday = 0, absentToday = 0, warnAbsentCount = 0;
-
-      Object.values(db).forEach(r => {
-        const count = (r.workers || []).length; total += count;
-        if ((r.damage || []).length > 0) dirty++;
-        if (count >= CAPACITY) full++; else empty++;
-        (r.workers || []).forEach(w => {
-          if (w.gender === 'Nữ') female++; else male++;
-          if (w.joinDate === todayVN) enteredToday++;
-          const att = w.attendance ? w.attendance[todayISO] : null;
-          if (att === true) presentToday++; else if (att === false) absentToday++;
-          if (countAbsentTimes(w) >= 3) warnAbsentCount++;
-
-          currentRows.push({
-            'Tên Dãy': rowNames[r.row] || `Dãy ${r.row}`, 'Phòng': getDisplayRoomId(r.row, r.no),
-            'Mã NV': w.empId || '', 'Họ và Tên': w.name, 'Số CCCD': w.idCard ? String(w.idCard) : '',
-            'Giới Tính': w.gender, 'Ngày Sinh': w.dob || '', 'Số ĐT': w.phone ? String(w.phone) : '',
-            'Địa Chỉ': w.address || '', 'Ngày Vào': w.joinDate, 'Ghi Chú': w.note || ''
-          });
-        });
-      });
-
-      const retiredToday = (retiredList || []).filter(w => w.retireDate === todayVN).length;
-      const diffToday = enteredToday - retiredToday;
-      const wb = XLSX.utils.book_new();
-
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(currentRows), 'DanhSach');
-      const retiredRows = (retiredList || []).map((w, idx) => ({
-        'STT': idx + 1, 'Mã NV': w.empId || '', 'Họ và Tên': w.name, 'Số CCCD': w.idCard ? String(w.idCard) : '',
-        'Giới Tính': w.gender || 'Nam', 'Địa Chỉ': w.address || '', 'Phòng Cũ': w.room || '', 'Ngày Vào': w.joinDate || '-', 'Ngày Nghỉ': w.retireDate || ''
-      }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(retiredRows), 'DanhSachNghiViec');
-
-      const reportRows = [{
-        'STT': 1, 'Ngày Báo Cáo': todayVN, 'Hiệu Suất (%)': `${Math.round((total / 600) * 100)}%`,
-        'Tổng Quân Số': `${total}/600`, 'Vào Hôm Nay': enteredToday > 0 ? `+${enteredToday}` : `${enteredToday}`,
-        'Nghỉ Hôm Nay': retiredToday > 0 ? `-${retiredToday}` : `${retiredToday}`,
-        'Biến Động (+/-)': diffToday > 0 ? `+${diffToday}` : `${diffToday}`,
-        'Điểm Danh Có Mặt': `${presentToday} người`, 'Điểm Danh Vắng': `${absentToday} người`,
-        'Nam': male, 'Nữ': female, 'Phòng Trống': empty, 'Phòng Đầy': full, 'Cần Dọn/Hỏng': dirty, 'Cảnh Báo Vắng ≥ 3 Lần': warnAbsentCount
-      }];
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(reportRows), 'BaoCaoNgay');
-
-      try {
-        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        triggerMobileDownload(blob, `BaoCao_LanTrai_${todayISO}.xlsx`);
-      } catch (e) { alert("Lỗi xuất file: " + e.message); }
-    }
-
+    function cleanKey(s) { return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,''); }
     function handleExcelUpload(e) {
       const file = e.target.files[0]; if (!file) return;
       const reader = new FileReader();
       reader.onload = (evt) => {
-        try {
-          const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-          let count = 0, rIdx = 0; const roomList = Object.values(db).filter(r => !r.isLocked);
-          rows.forEach(row => {
-            const name = row['Họ và Tên'] || row['Họ tên'] || row['Tên'];
-            const idCard = String(row['Số CCCD'] || row['CCCD'] || row['CMND'] || '').trim();
-            const empId = String(row['Mã NV'] || '').trim();
-            const gender = (row['Giới tính'] || '').includes('Nữ') ? 'Nữ' : 'Nam';
-            if (name && idCard) {
-              if (findDuplicateWorker(idCard, empId)) return;
-              while (rIdx < roomList.length && roomList[rIdx].workers.length >= CAPACITY) rIdx++;
-              if (rIdx < roomList.length) {
-                roomList[rIdx].workers.push({
-                  empId, name: String(name).trim(), idCard, gender,
-                  dob: String(row['Ngày Sinh'] || ''), phone: String(row['SĐT'] || ''),
-                  address: String(row['Địa Chỉ'] || row['Quê Quán'] || ''), note: String(row['Ghi Chú'] || ''),
-                  joinDate: getTodayVN(), attendance: {}
-                });
-                roomList[rIdx].isModified = true; count++;
-              }
-            }
-          });
-          saveOfflineData(); renderRooms(); closeModal('importModal'); alert(`Đã nạp ${count} công nhân từ Excel!`);
-        } catch (err) { alert("Lỗi đọc file: " + err.message); }
+        if (typeof XLSX === 'undefined') return toast('Thiếu thư viện XLSX');
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        let hIdx = 0;
+        for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+          const j = matrix[i].map(cleanKey).join(' ');
+          if (j.includes('ten') || j.includes('cccd') || j.includes('cmnd')) { hIdx = i; break; }
+        }
+        prepareImportPreview(XLSX.utils.sheet_to_json(sheet, { range: hIdx, defval: '' }));
       };
-      reader.readAsArrayBuffer(file);
+      reader.readAsArrayBuffer(file); e.target.value = '';
     }
-
-    function downloadExcelTemplate() {
-      const data = [['Mã NV', 'Họ và Tên', 'Số CCCD', 'Giới tính', 'Ngày Sinh', 'SĐT', 'Địa Chỉ', 'Ghi Chú'], ['NV01', 'Nguyễn Văn A', '012345678901', 'Nam', '01/01/1990', '0900000000', 'Bình Định', 'Tổ thợ hàn']];
-      const ws = XLSX.utils.aoa_to_sheet(data); const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'MauNhap');
-      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      triggerMobileDownload(blob, 'Mau_Excel_Nhap_Cong_Nhan.xlsx');
-    }
-
-    function backupJsonDatabase() {
-      const backupObj = { timestamp: new Date().toISOString(), rowNames, db, retiredList, journals: getJournalsStorage() };
-      const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: 'application/json;charset=utf-8;' });
-      triggerMobileDownload(blob, `SaoLuu_LanTrai_${getLocalDateISO()}.json`);
-    }
-
-    function restoreJsonDatabase(e) {
-      const file = e.target.files[0]; if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        try {
-          const parsed = JSON.parse(evt.target.result);
-          if (parsed && parsed.db) {
-            db = parsed.db; retiredList = parsed.retiredList || [];
-            if (parsed.rowNames) { rowNames = parsed.rowNames; localStorage.setItem('CAMP_CUSTOM_ROW_NAMES', JSON.stringify(rowNames)); }
-            if (parsed.journals) localStorage.setItem('CAMP_DAILY_JOURNALS', JSON.stringify(parsed.journals));
-            saveOfflineData(); updateRowNamesUI(); renderRooms(); populateTargetRooms();
-            alert("✓ Phục hồi dữ liệu thành công!");
+    function prepareImportPreview(rawRows) {
+      const mode = document.getElementById('importModeSelect').value;
+      const targetRowId = document.getElementById('importRowSelect').value;
+      const startRoomKey = document.getElementById('importRoomStartSelect').value;
+      let pool = Object.values(db).sort((a,b) => a.rowOrder - b.rowOrder || a.no - b.no).filter(r => !r.isLocked);
+      if (mode === 'TARGET_ROW') pool = pool.filter(r => r.rowId === targetRowId);
+      else if (mode === 'TARGET_ROOM') { const i = pool.findIndex(r => r.key === startRoomKey); if (i >= 0) pool = pool.slice(i); }
+      const simCounts = new Map(Object.values(db).map(r => [r.key, r.workers.length]));
+      const seen = new Set(); pendingImportRows = [];
+      let valid = 0;
+      rawRows.forEach((raw, i) => {
+        const m = {}; Object.keys(raw).forEach(k => m[cleanKey(k)] = raw[k]);
+        const name = String(m.hovaten||m.hoten||m.ten||m.name||'').trim();
+        let idCard = normalizeIdCard(m.socccd||m.cccd||m.cmnd||'');
+        if (!name && !idCard) return;
+        let status = 'OK', assignedKey = null;
+        if (!idCard) status = 'CCCD lỗi';
+        else if (seen.has(idCard) || isIdCardDuplicate(idCard)) status = 'Trùng';
+        else {
+          const rn = cleanKey(m.day||m.tenday||''), rc = cleanKey(m.phong||m.maphong||'');
+          const match = (rn || rc) ? pool.find(r => (!rn || cleanKey(r.rowName).includes(rn)) && (!rc || cleanKey(getRoomLabel(r))===rc || String(r.no)===rc) && (simCounts.get(r.key)||0) < r.capacity) : null;
+          assignedKey = match?.key || pool.find(r => (simCounts.get(r.key)||0) < r.capacity)?.key || null;
+          if (!assignedKey && mode === 'AUTO_CREATE_ROOMS') {
+            const cfg = layoutRows.find(r => r.id === targetRowId) || layoutRows[0];
+            cfg.roomCount += 1; ensureRoomsForLayout();
+            const nr = Object.values(db).find(r => r.rowId === cfg.id && r.no === cfg.roomCount);
+            if (nr) { pool.push(nr); simCounts.set(nr.key, 0); assignedKey = nr.key; }
           }
-        } catch (err) { alert("Lỗi đọc file!"); }
-      };
-      reader.readAsText(file); e.target.value = '';
-    }
-
-    function resetAllData() {
-      if (!confirm("CẢNH BÁO: Xóa toàn bộ dữ liệu phòng, công nhân và nhật ký?")) return;
-      localStorage.removeItem('CAMP_OFFLINE_DB_30'); localStorage.removeItem('CAMP_OFFLINE_RETIRED'); localStorage.removeItem('CAMP_DAILY_JOURNALS');
-      db = buildDefault30Rooms(); retiredList = []; renderRooms(); populateTargetRooms(); updateDashboardStats();
-      alert("Đã làm sạch dữ liệu!");
-    }
-
-    function handleSearch(val) {
-      val = val.trim().toLowerCase();
-      if (!val) { renderRooms(); return; }
-      const matched = [];
-      Object.values(db).forEach(r => {
-        const hasWorker = (r.workers || []).some(w =>
-          (w.name && w.name.toLowerCase().includes(val)) || (w.idCard && w.idCard.includes(val)) ||
-          (w.empId && w.empId.toLowerCase().includes(val)) || (w.phone && w.phone.includes(val)) || (w.address && w.address.toLowerCase().includes(val))
-        );
-        const displayId = getDisplayRoomId(r.row, r.no).toLowerCase();
-        if (hasWorker || displayId.includes(val) || (r.customNote && r.customNote.toLowerCase().includes(val))) matched.push(r.key);
+          if (!assignedKey) status = 'Hết chỗ';
+          else { seen.add(idCard); simCounts.set(assignedKey, (simCounts.get(assignedKey)||0) + 1); valid++; }
+        }
+        pendingImportRows.push({
+          idx: i+1, empId: String(m.manv||m.mnv||'').trim(), name: name || `CN ${i+1}`, idCard,
+          gender: ['nu','female','f'].includes(cleanKey(m.gioitinh||m.gt||'')) ? 'Nữ' : 'Nam',
+          dob: String(m.ngaysinh||'').trim(), phone: String(m.sdt||'').trim(), address: String(m.diachi||'').trim(),
+          note: String(m.ghichu||'').trim(), joinDate: String(m.ngayvao||'').trim() || getTodayVN(), assignedKey, status
+        });
       });
+      document.getElementById('importPreviewSummary').textContent = `Tổng: ${pendingImportRows.length} · Sẵn sàng: ${valid}`;
+      document.getElementById('importPreviewBody').innerHTML = pendingImportRows.slice(0, 120).map(item => {
+        const r = item.assignedKey ? db[item.assignedKey] : null;
+        return `<tr><td>${item.idx}</td><td>${escapeHtml(item.empId||'-')}</td><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.idCard||'-')}</td><td>${item.gender}</td><td>${r?`${escapeHtml(r.rowName)} · ${escapeHtml(getRoomLabel(r))}`:'-'}</td><td>${item.status}</td></tr>`;
+      }).join('');
+      document.getElementById('importPreviewBox').style.display = 'block';
+    }
+    function confirmPendingImport() {
+      let added = 0;
+      pendingImportRows.forEach(item => {
+        if (item.status !== 'OK' || !item.assignedKey) return;
+        const r = db[item.assignedKey];
+        if (!r || r.isLocked || r.workers.length >= r.capacity || isIdCardDuplicate(item.idCard)) return;
+        r.workers.push({ empId: item.empId, name: item.name, idCard: item.idCard, gender: item.gender, dob: item.dob, phone: item.phone, address: item.address, note: item.note, attendanceHistory: {}, joinDate: item.joinDate, leaveDate: '' });
+        r.isModified = true; added++;
+      });
+      recordMovementEvent('ENTRY', added); recordLog('Nhập Excel', `${added} CN`); populateFiltersAndSelects(); renderRooms(); closeModal('importModal'); toast(`Đã nạp ${added} CN`);
+    }
+    function downloadExcelTemplate() {
+      if (typeof XLSX === 'undefined') return toast('Thiếu XLSX');
+      const ws = XLSX.utils.aoa_to_sheet([
+        ['Mã NV','Họ và Tên','CCCD','Giới Tính','Ngày Sinh','SĐT','Địa Chỉ','Ghi Chú','Ngày Vào','Dãy','Phòng'],
+        ['NV01','NGUYỄN VĂN A','048095001234','Nam','12/05/1995','0905123456','Đà Nẵng','','24/12/2026','Dãy 1','P01']
+      ]);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Mau'); XLSX.writeFile(wb, 'Mau_Nhap_LanTrai.xlsx');
+    }
+    function exportDataExcel() {
+      if (typeof XLSX === 'undefined') return toast('Thiếu XLSX');
+      const rows = [];
+      Object.values(db).sort((a,b) => a.rowOrder - b.rowOrder || a.no - b.no).forEach(r => {
+        (r.workers || []).forEach(w => rows.push({ 'Dãy': r.rowName, 'Phòng': getRoomLabel(r), 'Mã NV': w.empId, 'Họ và Tên': w.name, 'CCCD': w.idCard, 'Giới Tính': w.gender, 'Ngày Sinh': w.dob, 'SĐT': w.phone, 'Địa Chỉ': w.address, 'Ghi Chú': w.note, 'Ngày Vào': w.joinDate, 'Ngày Nghỉ': w.leaveDate }));
+      });
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'CongNhan');
+      if (retiredList.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(retiredList), 'NghiViec');
+      XLSX.writeFile(wb, `LanTrai_${getLocalDateISO()}.xlsx`);
+    }
+
+    let localStream = null, cameraTrack = null, torchEnabled = false, currentFacing = 'environment', isScanning = false, scanTimer = null;
+    function openGlobalScanner() { populateTargetRoomSelects(); openModal('globalScanModal'); startCamera(); }
+    async function startCamera() {
+      closeCameraStream();
+      const video = document.getElementById('camVideo');
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: currentFacing }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        video.srcObject = localStream; await video.play();
+        cameraTrack = localStream.getVideoTracks()[0] || null;
+        isScanning = true; document.getElementById('camStatusMsg').textContent = 'Đang quét QR...'; scanLoop();
+      } catch (e) { document.getElementById('camStatusMsg').textContent = 'Không mở được camera, hãy dùng Tải Ảnh.'; }
+    }
+    function decodeQr(canvas) {
+      if (typeof jsQR !== 'function') return '';
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })?.data || '';
+    }
+    function scanLoop() {
+      if (!isScanning) return;
+      const v = document.getElementById('camVideo');
+      if (v?.readyState >= 2 && v.videoWidth) {
+        const c = document.createElement('canvas'); c.width = 720; c.height = 720;
+        c.getContext('2d').drawImage(v, 0, 0, 720, 720);
+        const qr = decodeQr(c);
+        if (qr) { isScanning = false; parseCccdData(qr); document.getElementById('camStatusMsg').textContent = 'Đã nhận QR'; return; }
+      }
+      scanTimer = setTimeout(scanLoop, 90);
+    }
+    function captureCccdDirect() {
+      const v = document.getElementById('camVideo'); if (!v?.videoWidth) return;
+      const c = document.createElement('canvas'); c.width = 1000; c.height = 1000;
+      const ctx = c.getContext('2d'); ctx.drawImage(v, 0, 0, 1000, 1000);
+      const qr = decodeQr(c);
+      if (qr) { isScanning = false; parseCccdData(qr); document.getElementById('camStatusMsg').textContent = 'Đã nhận QR'; }
+      else document.getElementById('camStatusMsg').textContent = 'Chưa đọc được QR';
+    }
+    function handleFileCCCDQuick(input) {
+      const f = input.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.getElementById('qrCanvas'); c.width = 1200; c.height = 1200;
+          c.getContext('2d').drawImage(img, 0, 0, 1200, 1200);
+          const qr = decodeQr(c);
+          if (qr) parseCccdData(qr); else toast('Không thấy QR');
+        };
+        img.src = e.target.result;
+      };
+      r.readAsDataURL(f); input.value = '';
+    }
+    function parseCccdData(raw) {
+      const p = String(raw||'').trim().split('|').map(s => s.trim());
+      if (p.length < 4) return;
+      document.getElementById('gIdCard').value = normalizeIdCard(p[0]);
+      const isDate = v => /^\d{6,8}$/.test(String(v||'').replace(/\D/g,''));
+      const name = (p.length >= 7 && !isDate(p[1])) ? p[2] : p[1];
+      const dob = (p.length >= 7 && !isDate(p[1])) ? p[3] : p[2];
+      const gen = (p.length >= 7 && !isDate(p[1])) ? p[4] : p[3];
+      if (name) document.getElementById('gName').value = name.toLocaleUpperCase('vi-VN');
+      if (dob) { const d = dob.replace(/\D/g,''); document.getElementById('gDob').value = d.length===8 ? `${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4,8)}` : dob; }
+      if (gen) document.getElementById('gGender').value = /nữ|nu|f/i.test(gen) ? 'Nữ' : 'Nam';
+    }
+    function saveQuickScanWorker() {
+      const r = db[document.getElementById('gTargetRoom').value];
+      const name = document.getElementById('gName').value.trim();
+      const idCard = normalizeIdCard(document.getElementById('gIdCard').value);
+      if (!r || !name || !idCard) return toast('Thiếu thông tin');
+      if (r.workers.length >= r.capacity) return toast('Phòng đầy');
+      if (isIdCardDuplicate(idCard)) return toast('Trùng CCCD');
+      r.workers.push({ empId: document.getElementById('gEmpId').value.trim(), name, idCard, gender: document.getElementById('gGender').value, dob: document.getElementById('gDob').value.trim(), phone: document.getElementById('gPhone').value.trim(), address: document.getElementById('gAddress').value.trim(), note: document.getElementById('gNote').value.trim(), attendanceHistory: {}, joinDate: getTodayVN(), leaveDate: '' });
+      r.isModified = true; recordMovementEvent('ENTRY', 1); recordLog('Quét CCCD', `${name} -> ${r.rowName} ${getRoomLabel(r)}`);
+      renderRooms(); closeGlobalScanner(); toast('Đã lưu');
+    }
+    async function toggleTorch() { if (!cameraTrack?.getCapabilities?.().torch) return; torchEnabled = !torchEnabled; try { await cameraTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] }); } catch(e){} }
+    function toggleCameraFacing() { currentFacing = currentFacing === 'environment' ? 'user' : 'environment'; startCamera(); }
+    function closeCameraStream() { isScanning = false; if (scanTimer) clearTimeout(scanTimer); if (localStream) localStream.getTracks().forEach(t => t.stop()); localStream = null; cameraTrack = null; }
+    function closeGlobalScanner() { closeCameraStream(); closeModal('globalScanModal'); }
+
+    function removeTone(s) { return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[đĐ]/g,'d'); }
+    function handleSearch(val) {
+      const q = removeTone(val).trim(); if (!q) return renderRooms();
+      const matched = Object.values(db).filter(r => removeTone(`${r.rowName} ${getRoomLabel(r)} ${r.customNote}`).includes(q) || (r.workers||[]).some(w => removeTone(`${w.name} ${w.idCard} ${w.empId} ${w.phone} ${w.address}`).includes(q))).map(r => r.key);
       renderRooms(matched);
     }
-
-    function openRetiredModal() {
-      const tbody = document.getElementById('retiredTableBody');
-      tbody.innerHTML = (retiredList || []).length === 0 ? `<tr><td colspan="5" style="text-align:center; padding:10px; color:#64748b;">Chưa có ai nghỉ việc.</td></tr>` :
-        retiredList.map(w => `<tr><td><b>${w.empId || '-'}</b></td><td><b>${w.name}</b></td><td>${w.idCard}</td><td>${w.room}</td><td>${w.retireDate}</td></tr>`).join('');
+    function openAdminPanelClick() {
+      const warned = [];
+      Object.values(db).forEach(r => (r.workers||[]).forEach(w => { const c = Object.values(w.attendanceHistory||{}).filter(v => v===false).length; if (c>=3) warned.push(`${w.name} (${r.rowName} ${getRoomLabel(r)}): ${c}`); }));
+      document.getElementById('adminAbsenceAlertBox').style.display = warned.length ? 'block' : 'none';
+      document.getElementById('adminAbsenceList').innerHTML = warned.map(x => `<div>${escapeHtml(x)}</div>`).join('');
+      document.getElementById('adminLogList').innerHTML = logs.map(l => `<div>[${escapeHtml(l.time)}] ${escapeHtml(l.action)} (${escapeHtml(l.detail)})</div>`).join('') || 'Trống';
+      openModal('adminModal');
+    }
+    function openSyncInterface() { const el = document.getElementById('syncBox'); el.style.display = el.style.display === 'none' ? 'block' : 'none'; }
+    function exportSyncFile() {
+      const blob = new Blob([JSON.stringify({ layoutRows, db, logs, retiredList })], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `DongBo_LanTrai_${getLocalDateISO()}.json`; a.click();
+    }
+    function importSyncFile(e) {
+      const f = e.target.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        try {
+          const d = JSON.parse(ev.target.result);
+          layoutRows = d.layoutRows || layoutRows; db = d.db || db; logs = d.logs || logs; retiredList = d.retiredList || retiredList;
+          ensureRoomsForLayout(); populateFiltersAndSelects(); persistState(); renderRooms(); toast('Đã nạp JSON');
+        } catch(err) { toast('JSON lỗi'); }
+      };
+      r.readAsText(f);
+    }
+    function openRetiredHistoryModal() {
+      document.getElementById('retiredWorkersBody').innerHTML = retiredList.length ? retiredList.map(w => `<tr><td>${escapeHtml(w.empId||'-')}</td><td>${escapeHtml(w.name)}</td><td>${escapeHtml(w.idCard)}</td><td>${escapeHtml(w.room||'')}</td><td>${escapeHtml(w.joinDate||'')}</td><td>${escapeHtml(w.retireDate||'')}</td></tr>`).join('') : `<tr><td colspan="6" style="text-align:center;">Trống</td></tr>`;
       openModal('retiredModal');
     }
-
-    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
-    function closeModal(id) { if (id === 'globalScanModal') closeCameraStream(); document.getElementById(id).style.display = 'none'; }
-
-    /* ==========================================================================
-       7. ĐĂNG KÝ PWA SERVICE WORKER & KHỞI ĐỘNG
-       ========================================================================== */
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+    function openDamageReportSummary() {
+      const rows = [];
+      Object.values(db).forEach(r => { if (r.damageReport?.length) rows.push(`<tr><td>${escapeHtml(getRoomLabel(r))}</td><td>${escapeHtml(r.rowName)}</td><td>${escapeHtml(r.damageReport.join(', '))}</td><td><button class="btn" style="background:#16a34a;color:#fff;padding:3px 7px;" onclick="fixDamage('${r.key}')">Xong</button></td></tr>`); });
+      document.getElementById('damageSummaryBody').innerHTML = rows.join('') || `<tr><td colspan="4" style="text-align:center;">Tốt</td></tr>`;
+      openModal('damageSummaryModal');
     }
+    function fixDamage(key) { if (!db[key]) return; db[key].damageReport = []; db[key].isModified = true; persistState(); openDamageReportSummary(); renderRooms(); }
+    function exportAuditLogsExcel() {
+      if (typeof XLSX === 'undefined') return;
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logs), 'NhatKy'); XLSX.writeFile(wb, `NhatKy_${getLocalDateISO()}.xlsx`);
+    }
+    async function adminClearAll() {
+      if (!confirm('Xóa toàn bộ dữ liệu?')) return;
+      db = {}; logs = []; retiredList = []; todayEvents = { date: getLocalDateISO(), entries: 0, exits: 0 }; layoutRows = createDefaultLayout();
+      ensureRoomsForLayout(); await persistState(); populateFiltersAndSelects(); renderRooms(); toast('Đã xóa trắng');
+    }
+    function triggerPrintRoomList() {
+      const r = db[curRoomKey]; if (!r) return;
+      document.getElementById('printRoomTitle').textContent = `${r.rowName} · ${getRoomLabel(r)}`;
+      document.getElementById('printMeta').textContent = `Ngày: ${getTodayVN()} | Quân số: ${r.workers.length}/${r.capacity}`;
+      document.getElementById('printTableBody').innerHTML = r.workers.map((w,i) => `<tr><td style="border:1px solid #000;padding:6px;text-align:center;">${i+1}</td><td style="border:1px solid #000;padding:6px;">${escapeHtml(w.name)}</td><td style="border:1px solid #000;padding:6px;">${escapeHtml(w.empId||'-')}</td><td style="border:1px solid #000;padding:6px;">${escapeHtml(w.idCard)}</td><td style="border:1px solid #000;padding:6px;text-align:center;">${escapeHtml(getRoomLabel(r))}</td><td style="border:1px solid #000;padding:6px;">${escapeHtml(w.address||'-')}</td><td style="border:1px solid #000;padding:6px;"></td></tr>`).join('') || `<tr><td colspan="7" style="border:1px solid #000;padding:10px;text-align:center;">Trống</td></tr>`;
+      const area = document.getElementById('printableArea'); area.style.display = 'block'; window.print(); area.style.display = 'none';
+    }
+    function applyDateMask(input) {
+      let v = input.value.replace(/\D/g,'').slice(0,8);
+      input.value = v.length>=5 ? `${v.slice(0,2)}/${v.slice(2,4)}/${v.slice(4)}` : v.length>=3 ? `${v.slice(0,2)}/${v.slice(2)}` : v;
+    }
+    function openModal(id) { const m = document.getElementById(id); if (m) { m.style.display = 'flex'; document.body.classList.add('modal-open'); } }
+    function closeModal(id) { const m = document.getElementById(id); if (m) m.style.display = 'none'; if (![...document.querySelectorAll('.modal')].some(x => x.style.display === 'flex')) document.body.classList.remove('modal-open'); }
 
-    document.addEventListener("DOMContentLoaded", function () {
-      updateWelcomeBannerDate();
-      if (checkDeviceActivation()) {
-        loadOfflineData();
-      }
+    document.addEventListener('visibilitychange', () => { if (document.hidden && isScanning) closeCameraStream(); });
+    window.addEventListener('DOMContentLoaded', async () => {
+      updateDateTimeClock();
+      setInterval(updateDateTimeClock, 60000);
+      startContinuousGpsWeather();
+      await loadAppState();
+      populateFiltersAndSelects();
+      renderRooms();
     });
-
-    window.onload = function() {
-      checkDeviceActivation();
-    };
   </script>
 </body>
 </html>
