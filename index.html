@@ -177,14 +177,14 @@
     .brand-title {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
-      font-size: 1.83rem;
+      font-size: 2.20rem;
       font-weight: 900;
       color: #1f4d3a;
       letter-spacing: -0.01em;
     }
-    .camp-icon { font-size: 3.22rem; line-height: 1; filter: drop-shadow(0 3px 6px rgba(15,23,42,0.2)); }
+    .camp-icon { font-size: 3.86rem; line-height: 1; filter: drop-shadow(0 3px 6px rgba(15,23,42,0.2)); }
     .capacity-info {
       font-size: 0.76rem;
       color: #1e3a8a;
@@ -344,10 +344,6 @@
       position: absolute; width: 90%; aspect-ratio: 1.586 / 1; max-height: 215px;
       border: 3px solid #22c55e; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.42); pointer-events: none;
     }
-    .qr-focus-box {
-      position: absolute; right: 9%; top: 18%; width: 32%; aspect-ratio: 1 / 1;
-      border: 2px dashed #fde047; border-radius: 8px; pointer-events: none;
-    }
 
     #offlineToast {
       position: fixed; right: 14px; bottom: 64px; z-index: 20000;
@@ -380,8 +376,8 @@
 
     @media (max-width: 700px) {
       header.camp-banner { padding: 8px 12px; gap: 6px; }
-      .brand-title { font-size: 1.40rem; gap: 8px; }
-      .camp-icon { font-size: 2.65rem; }
+      .brand-title { font-size: 1.68rem; gap: 9px; }
+      .camp-icon { font-size: 3.18rem; }
       .capacity-info { font-size: 0.68rem; padding: 2px 7px; }
       .dashboard-container { margin-bottom: 6px; }
       .kpi-chip { min-width: 74px; padding: 4px 7px; }
@@ -800,7 +796,6 @@
       <div class="camera-wrapper">
         <video id="camVideo" playsinline autoplay muted></video>
         <div class="scan-guide-box"></div>
-        <div class="qr-focus-box" aria-hidden="true"></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:0.72rem;color:#334155;font-weight:700;">
         <span>Zoom Cam:</span>
