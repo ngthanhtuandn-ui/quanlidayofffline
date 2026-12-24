@@ -445,10 +445,18 @@
     .btn-import { background: #b45309 !important; color: #ffffff !important; border: 1px solid #92400e !important; }
     .btn-export { background: #334155 !important; color: #ffffff !important; border: 1px solid #1e293b !important; }
     .btn-layout { background: #1d4ed8 !important; color: #ffffff !important; border: 1px solid #1e40af !important; }
-    header.camp-banner .btn[onclick*="openAdminPanelClick"] {
-      background: #7f1d1d !important;
-      color: #fef2f2 !important;
-      border: 1px solid #f87171 !important;
+    header.camp-banner .banner-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-left: auto;
+    }
+    header.camp-banner .btn-admin-soft {
+      background: rgba(254, 242, 242, 0.88) !important;
+      color: #991b1b !important;
+      border: 1px solid rgba(252, 165, 165, 0.9) !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
     }
     .compact-toolbar select, .compact-toolbar input#mainSearch {
       background: #eef2f6 !important;
@@ -511,9 +519,9 @@
       <span>LÁN TRẠI LÀNG VÂN</span>
       <span class="capacity-info" id="lblLayoutSummary">20 Dãy · 200 Phòng · 4000 Chỗ</span>
     </div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-      <button class="btn btn-layout" onclick="openLayoutModal()">Cấu Hình Dãy / Phòng</button>
-      <button onclick="openAdminPanelClick()" class="btn" style="background:#334155;color:#fff;">Quản Trị</button>
+    <div class="banner-actions">
+      <button onclick="openAdminPanelClick()" class="btn btn-admin-soft" title="Quản Trị">🛡️ Quản Trị</button>
+      <button class="btn btn-layout" onclick="openLayoutModal()">Dãy / Phòng</button>
     </div>
   </header>
 
@@ -795,7 +803,7 @@
         <button onclick="captureCccdDirect()" class="btn" style="background:#16a34a;color:#fff;">Chụp QR</button>
         <button onclick="toggleTorch()" id="btnTorch" class="btn" style="background:#d97706;color:#fff;">Đèn</button>
         <button onclick="toggleCameraFacing()" class="btn" style="background:#4f46e5;color:#fff;">Đổi Cam</button>
-        <input type="file" id="fileCccdQuick" accept="image/*" capture="environment" onchange="handleFileCCCDQuick(this)" style="display:none;">
+        <input type="file" id="fileCccdQuick" accept="image/*,.heic,.heif,.webp" onchange="handleFileCCCDQuick(this)" style="display:none;">
         <button onclick="document.getElementById('fileCccdQuick').click()" class="btn" style="background:#475569;color:#fff;">Tải Ảnh</button>
       </div>
       <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid var(--border);">
@@ -1667,45 +1675,206 @@
         isScanning = true; document.getElementById('camStatusMsg').textContent = 'Đang quét QR...'; scanLoop();
       } catch (e) { document.getElementById('camStatusMsg').textContent = 'Không mở được camera, hãy dùng Tải Ảnh.'; }
     }
-    function decodeQr(canvas) {
-      if (typeof jsQR !== 'function') return '';
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      return jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })?.data || '';
+    let nativeBarcodeDetector = null;
+    async function tryNativeBarcodeDetect(canvas) {
+      try {
+        if ('BarcodeDetector' in window) {
+          if (!nativeBarcodeDetector) {
+            nativeBarcodeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+          }
+          const res = await nativeBarcodeDetector.detect(canvas);
+          if (res && res.length && res[0].rawValue) return String(res[0].rawValue).trim();
+        }
+      } catch (e) {}
+      return '';
     }
-    function scanLoop() {
+
+    function decodeCanvasWithJsQr(canvas, mode = 'attemptBoth') {
+      if (typeof jsQR !== 'function' || !canvas.width || !canvas.height) return '';
+      try {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const hit = jsQR(img.data, img.width, img.height, { inversionAttempts: mode });
+        return hit?.data ? String(hit.data).trim() : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function buildEnhancedCanvas(srcCanvas, { contrast = 1.45, brightness = 1.05, grayscale = true, threshold = null, rotateDeg = 0, cropRect = null } = {}) {
+      const sx = cropRect ? cropRect.x : 0;
+      const sy = cropRect ? cropRect.y : 0;
+      const sw = cropRect ? cropRect.w : srcCanvas.width;
+      const sh = cropRect ? cropRect.h : srcCanvas.height;
+
+      const rad = (rotateDeg * Math.PI) / 180;
+      const cos = Math.abs(Math.cos(rad));
+      const sin = Math.abs(Math.sin(rad));
+      const dw = Math.max(1, Math.round(sw * cos + sh * sin));
+      const dh = Math.max(1, Math.round(sw * sin + sh * cos));
+
+      const out = document.createElement('canvas');
+      out.width = dw;
+      out.height = dh;
+      const ctx = out.getContext('2d', { willReadFrequently: true });
+      ctx.save();
+      ctx.translate(dw / 2, dh / 2);
+      ctx.rotate(rad);
+      const filters = [];
+      if (grayscale) filters.push('grayscale(1)');
+      filters.push(`contrast(${contrast})`);
+      filters.push(`brightness(${brightness})`);
+      ctx.filter = filters.join(' ');
+      ctx.drawImage(srcCanvas, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
+      ctx.restore();
+
+      if (typeof threshold === 'number') {
+        const img = ctx.getImageData(0, 0, dw, dh);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const v = lum >= threshold ? 255 : 0;
+          d[i] = d[i + 1] = d[i + 2] = v;
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+      return out;
+    }
+
+    async function decodeQrRobust(baseCanvas, { deep = false } = {}) {
+      // 1. Native BarcodeDetector fast path
+      const nativeHit = await tryNativeBarcodeDetect(baseCanvas);
+      if (nativeHit) return nativeHit;
+
+      // 2. Direct jsQR
+      let hit = decodeCanvasWithJsQr(baseCanvas, 'attemptBoth');
+      if (hit) return hit;
+
+      // 3. Contrast + grayscale pass (helps slightly blurry / low-contrast QR)
+      const enh1 = buildEnhancedCanvas(baseCanvas, { contrast: 1.65, brightness: 1.06, grayscale: true });
+      hit = await tryNativeBarcodeDetect(enh1) || decodeCanvasWithJsQr(enh1, 'attemptBoth');
+      if (hit) return hit;
+
+      if (!deep) return '';
+
+      // 4. Adaptive / Otsu-like thresholds + crops + rotations for heavily blurred / tilted QR
+      const w = baseCanvas.width, h = baseCanvas.height;
+      const crops = [
+        null,
+        { x: Math.round(w * 0.12), y: Math.round(h * 0.12), w: Math.round(w * 0.76), h: Math.round(h * 0.76) },
+        { x: 0, y: 0, w: Math.round(w * 0.65), h: Math.round(h * 0.65) },
+        { x: Math.round(w * 0.35), y: 0, w: Math.round(w * 0.65), h: Math.round(h * 0.65) },
+        { x: 0, y: Math.round(h * 0.35), w: Math.round(w * 0.65), h: Math.round(h * 0.65) },
+        { x: Math.round(w * 0.35), y: Math.round(h * 0.35), w: Math.round(w * 0.65), h: Math.round(h * 0.65) }
+      ];
+      const thresholds = [110, 138, 165];
+      const rotations = [0, 90, 180, 270];
+
+      for (const crop of crops) {
+        const cBase = buildEnhancedCanvas(baseCanvas, { contrast: 1.85, brightness: 1.08, grayscale: true, cropRect: crop });
+        hit = decodeCanvasWithJsQr(cBase, 'attemptBoth');
+        if (hit) return hit;
+        for (const th of thresholds) {
+          const bin = buildEnhancedCanvas(baseCanvas, { contrast: 2.1, brightness: 1.0, grayscale: true, threshold: th, cropRect: crop });
+          hit = decodeCanvasWithJsQr(bin, 'attemptBoth');
+          if (hit) return hit;
+        }
+      }
+
+      for (const rot of rotations) {
+        if (rot === 0) continue;
+        const rCanvas = buildEnhancedCanvas(baseCanvas, { contrast: 1.7, brightness: 1.05, grayscale: true, rotateDeg: rot });
+        hit = await tryNativeBarcodeDetect(rCanvas) || decodeCanvasWithJsQr(rCanvas, 'attemptBoth');
+        if (hit) return hit;
+      }
+
+      return '';
+    }
+
+    function drawVideoCropToCanvas(video, targetSize = 960, zoomCrop = false) {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (zoomCrop) {
+        sw = Math.round(vw * 0.72);
+        sh = Math.round(vh * 0.72);
+        sx = Math.round((vw - sw) / 2);
+        sy = Math.round((vh - sh) / 2);
+      }
+      const scale = Math.min(targetSize / sw, targetSize / sh, 1.6);
+      const c = document.createElement('canvas');
+      c.width = Math.max(320, Math.round(sw * scale));
+      c.height = Math.max(320, Math.round(sh * scale));
+      c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      return c;
+    }
+
+    let scanFrameTick = 0;
+    async function scanLoop() {
       if (!isScanning) return;
       const v = document.getElementById('camVideo');
       if (v?.readyState >= 2 && v.videoWidth) {
-        const c = document.createElement('canvas'); c.width = 720; c.height = 720;
-        c.getContext('2d').drawImage(v, 0, 0, 720, 720);
-        const qr = decodeQr(c);
-        if (qr) { isScanning = false; parseCccdData(qr); document.getElementById('camStatusMsg').textContent = 'Đã nhận QR'; return; }
+        scanFrameTick++;
+        const c = drawVideoCropToCanvas(v, 880, scanFrameTick % 2 === 1);
+        const qr = await decodeQrRobust(c, { deep: false });
+        if (qr) {
+          isScanning = false;
+          parseCccdData(qr);
+          document.getElementById('camStatusMsg').textContent = 'Đã nhận QR CCCD';
+          toast('Đã quét thành công QR CCCD');
+          return;
+        }
       }
-      scanTimer = setTimeout(scanLoop, 90);
+      scanTimer = setTimeout(scanLoop, 140);
     }
-    function captureCccdDirect() {
+
+    async function captureCccdDirect() {
       const v = document.getElementById('camVideo'); if (!v?.videoWidth) return;
-      const c = document.createElement('canvas'); c.width = 1000; c.height = 1000;
-      const ctx = c.getContext('2d'); ctx.drawImage(v, 0, 0, 1000, 1000);
-      const qr = decodeQr(c);
-      if (qr) { isScanning = false; parseCccdData(qr); document.getElementById('camStatusMsg').textContent = 'Đã nhận QR'; }
-      else document.getElementById('camStatusMsg').textContent = 'Chưa đọc được QR';
+      document.getElementById('camStatusMsg').textContent = 'Đang phân tích QR (chế độ sâu)...';
+      const c = drawVideoCropToCanvas(v, 1280, false);
+      const qr = await decodeQrRobust(c, { deep: true });
+      if (qr) {
+        isScanning = false;
+        parseCccdData(qr);
+        document.getElementById('camStatusMsg').textContent = 'Đã nhận QR CCCD';
+        toast('Đã đọc được QR CCCD');
+      } else {
+        document.getElementById('camStatusMsg').textContent = 'Chưa đọc được QR — thử đưa gần hơn hoặc Tải Ảnh';
+      }
     }
+
     function handleFileCCCDQuick(input) {
       const f = input.files?.[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.getElementById('qrCanvas'); c.width = 1200; c.height = 1200;
-          c.getContext('2d').drawImage(img, 0, 0, 1200, 1200);
-          const qr = decodeQr(c);
-          if (qr) parseCccdData(qr); else toast('Không thấy QR');
-        };
-        img.src = e.target.result;
+      document.getElementById('camStatusMsg').textContent = 'Đang xử lý ảnh CCCD...';
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const maxSide = 1600;
+          const ratio = Math.min(maxSide / img.width, maxSide / img.height, 1);
+          const c = document.getElementById('qrCanvas');
+          c.width = Math.max(1, Math.round(img.width * ratio));
+          c.height = Math.max(1, Math.round(img.height * ratio));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const qr = await decodeQrRobust(c, { deep: true });
+          if (qr) {
+            isScanning = false;
+            parseCccdData(qr);
+            document.getElementById('camStatusMsg').textContent = 'Đã đọc QR từ ảnh CCCD';
+            toast('Đã nhận thông tin từ ảnh CCCD');
+          } else {
+            document.getElementById('camStatusMsg').textContent = 'Ảnh QR quá mờ, hãy chụp rõ hơn hoặc nhập tay';
+            toast('Không đọc được QR từ ảnh');
+          }
+        } finally {
+          URL.revokeObjectURL(url);
+        }
       };
-      r.readAsDataURL(f); input.value = '';
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        toast('Không mở được tệp ảnh');
+      };
+      img.src = url;
+      input.value = '';
     }
     function parseCccdData(raw) {
       const p = String(raw||'').trim().split('|').map(s => s.trim());
