@@ -148,7 +148,7 @@
       cursor: pointer;
     }
 
-    /* Banner tiêu đề LÁN TRẠI NỘI BỘ */
+    /* Banner tiêu đề LÁN TRẠI LÀNG VÂN */
     header.camp-banner {
       display: flex;
       justify-content: space-between;
@@ -172,7 +172,7 @@
       color: #1e3a8a;
       letter-spacing: -0.01em;
     }
-    .camp-icon { font-size: 1.35rem; line-height: 1; }
+    .camp-icon { font-size: 2.25rem; line-height: 1; filter: drop-shadow(0 3px 6px rgba(15,23,42,0.2)); }
     .capacity-info {
       font-size: 0.76rem;
       color: #1e3a8a;
@@ -361,6 +361,22 @@
       .mobile-quickbar .layout { background: #475569; }
     }
 
+
+    @media (max-width: 700px) {
+      header.camp-banner { padding: 8px 12px; gap: 6px; }
+      .brand-title { font-size: 1.08rem; gap: 8px; }
+      .capacity-info { font-size: 0.68rem; padding: 2px 7px; }
+      .dashboard-container { margin-bottom: 6px; }
+      .kpi-chip { min-width: 74px; padding: 4px 7px; }
+      .compact-toolbar { padding: 5px 6px; gap: 4px; }
+      .compact-toolbar select, .compact-toolbar .btn { min-height: 36px; font-size: 0.74rem; }
+      .row-header { padding: 5px 8px; }
+      .row-header-title { font-size: 0.78rem; }
+      .row-header-meta { font-size: 0.66rem; }
+      .room-card { padding: 7px 8px; border-radius: 7px; }
+      .room-title { font-size: 0.78rem !important; }
+    }
+
     @media print {
       body * { visibility: hidden; }
       .no-print { display: none !important; }
@@ -379,14 +395,6 @@
     <button class="layout" onclick="openLayoutModal()">Dãy/Phòng</button>
   </div>
 
-  <!-- Banner lời chào & ngày tháng (mẫu) -->
-  <div class="greeting-banner no-print" id="greetingBanner">
-    <div class="greeting-left">
-      <div class="greeting-text-group">
-        <div class="greeting-title">Xin chào Tuấn Tuấn, chúc một ngày tốt lành! <span aria-hidden="true">✨</span></div>
-        <div class="greeting-subtitle" id="lblDateText">Hôm nay Thứ Năm, ngày 24/12/2026</div>
-      </div>
-    </div>
     <div class="greeting-right">
       <button type="button" class="greeting-weather-pill" id="btnWeatherCycle" onclick="cycleWeatherMode()" title="Chạm để đổi trạng thái thời tiết (hoặc GPS tự động)">
         <span id="lblWeatherLocation">Đà Nẵng</span> · <span id="lblWeatherText">Đang tải...</span>
@@ -398,11 +406,11 @@
     </div>
   </div>
 
-  <!-- Banner tiêu đề LÁN TRẠI NỘI BỘ -->
+  <!-- Banner tiêu đề LÁN TRẠI LÀNG VÂN -->
   <header class="camp-banner no-print">
     <div class="brand-title">
       <span class="camp-icon" aria-hidden="true">🏕️</span>
-      <span>LÁN TRẠI NỘI BỘ</span>
+      <span>LÁN TRẠI LÀNG VÂN</span>
       <span class="capacity-info" id="lblLayoutSummary">20 Dãy · 200 Phòng · 4000 Chỗ</span>
     </div>
     <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -864,7 +872,7 @@
       const dd = String(now.getDate()).padStart(2, '0');
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const yyyy = now.getFullYear();
-      document.getElementById('lblDateText').textContent = `Hôm nay ${days[now.getDay()]}, ngày ${dd}/${mm}/${yyyy}`;
+      const dateEl = document.getElementById('lblDateText'); if (dateEl) dateEl.textContent = `Hôm nay ${days[now.getDay()]}, ngày ${dd}/${mm}/${yyyy}`;
     }
 
     function applyWeatherDisplay(state) {
@@ -878,7 +886,7 @@
       }
       if (badgeEl) badgeEl.textContent = state.period || pInfo.period;
       if (locEl && state.location) locEl.textContent = state.location;
-      document.getElementById('lblWeatherText').textContent = state.label;
+      const wEl = document.getElementById('lblWeatherText'); if (wEl) wEl.textContent = state.label;
       const strip = document.getElementById('greetingBanner');
       if (strip) strip.classList.toggle('night', state.night !== undefined ? !!state.night : pInfo.night);
     }
@@ -1625,7 +1633,12 @@
     function closeGlobalScanner() { closeCameraStream(); closeModal('globalScanModal'); }
 
     function removeTone(s) { return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[đĐ]/g,'d'); }
+    let searchDebounceTimer = null;
     function handleSearch(val) {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => _runSearch(val), 120);
+    }
+    function _runSearch(val) {
       const q = removeTone(val).trim(); if (!q) return renderRooms();
       const matched = Object.values(db).filter(r => removeTone(`${r.rowName} ${getRoomLabel(r)} ${r.customNote}`).includes(q) || (r.workers||[]).some(w => removeTone(`${w.name} ${w.idCard} ${w.empId} ${w.phone} ${w.address}`).includes(q))).map(r => r.key);
       renderRooms(matched);
