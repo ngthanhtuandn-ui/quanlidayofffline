@@ -341,8 +341,12 @@
     }
     #camVideo { width: 100%; height: 100%; object-fit: cover; }
     .scan-guide-box {
-      position: absolute; width: 86%; aspect-ratio: 1.586 / 1; max-height: 200px;
-      border: 3px solid #22c55e; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.48); pointer-events: none;
+      position: absolute; width: 90%; aspect-ratio: 1.586 / 1; max-height: 215px;
+      border: 3px solid #22c55e; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.42); pointer-events: none;
+    }
+    .qr-focus-box {
+      position: absolute; right: 9%; top: 18%; width: 32%; aspect-ratio: 1 / 1;
+      border: 2px dashed #fde047; border-radius: 8px; pointer-events: none;
     }
 
     #offlineToast {
@@ -796,6 +800,12 @@
       <div class="camera-wrapper">
         <video id="camVideo" playsinline autoplay muted></video>
         <div class="scan-guide-box"></div>
+        <div class="qr-focus-box" aria-hidden="true"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:0.72rem;color:#334155;font-weight:700;">
+        <span>Zoom Cam:</span>
+        <input type="range" id="camZoomRange" min="1" max="3.5" step="0.25" value="1" oninput="applyCameraZoom(this.value)" style="flex:1;">
+        <span id="camZoomVal">1.0x</span>
       </div>
       <canvas id="qrCanvas" style="display:none;"></canvas>
       <div id="camStatusMsg" style="font-size:0.76rem;color:var(--primary);font-weight:700;margin:6px 0;text-align:center;">Đang mở camera...</div>
@@ -1669,11 +1679,52 @@
       closeCameraStream();
       const video = document.getElementById('camVideo');
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: currentFacing }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: currentFacing },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            focusMode: { ideal: 'continuous' }
+          }
+        });
         video.srcObject = localStream; await video.play();
         cameraTrack = localStream.getVideoTracks()[0] || null;
-        isScanning = true; document.getElementById('camStatusMsg').textContent = 'Đang quét QR...'; scanLoop();
+        const caps = cameraTrack?.getCapabilities?.() || {};
+        if (caps.focusMode && caps.focusMode.includes('continuous')) {
+          try { await cameraTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+        }
+        const zRange = document.getElementById('camZoomRange');
+        if (zRange) {
+          if (caps.zoom) {
+            zRange.min = caps.zoom.min || 1;
+            zRange.max = Math.min(caps.zoom.max || 4, 4);
+            zRange.step = caps.zoom.step || 0.25;
+            const autoZoom = Math.min(1.6, Number(zRange.max) || 1.6);
+            zRange.value = autoZoom;
+            await applyCameraZoom(autoZoom);
+          } else {
+            zRange.min = 1; zRange.max = 2.5; zRange.step = 0.25; zRange.value = 1;
+            await applyCameraZoom(1);
+          }
+        }
+        isScanning = true; document.getElementById('camStatusMsg').textContent = 'Đang quét QR (tối ưu mã nhỏ CCCD cũ)...'; scanLoop();
       } catch (e) { document.getElementById('camStatusMsg').textContent = 'Không mở được camera, hãy dùng Tải Ảnh.'; }
+    }
+    async function applyCameraZoom(val) {
+      const z = Math.max(1, Number(val) || 1);
+      const lbl = document.getElementById('camZoomVal');
+      if (lbl) lbl.textContent = `${z.toFixed(1)}x`;
+      const video = document.getElementById('camVideo');
+      const caps = cameraTrack?.getCapabilities?.() || {};
+      if (caps.zoom) {
+        try {
+          const clamped = Math.max(caps.zoom.min, Math.min(caps.zoom.max, z));
+          await cameraTrack.applyConstraints({ advanced: [{ zoom: clamped }] });
+          if (video) video.style.transform = 'none';
+          return;
+        } catch (e) {}
+      }
+      if (video) video.style.transform = z > 1 ? `scale(${z})` : 'none';
     }
     let nativeBarcodeDetector = null;
     async function tryNativeBarcodeDetect(canvas) {
@@ -1761,9 +1812,11 @@
       const w = baseCanvas.width, h = baseCanvas.height;
       const crops = [
         null,
+        // Vùng góc trên phải — vị trí QR đặc trưng trên CCCD cũ & mới
+        { x: Math.round(w * 0.45), y: 0, w: Math.round(w * 0.55), h: Math.round(h * 0.55) },
+        { x: Math.round(w * 0.58), y: Math.round(h * 0.05), w: Math.round(w * 0.40), h: Math.round(h * 0.42) },
         { x: Math.round(w * 0.12), y: Math.round(h * 0.12), w: Math.round(w * 0.76), h: Math.round(h * 0.76) },
         { x: 0, y: 0, w: Math.round(w * 0.65), h: Math.round(h * 0.65) },
-        { x: Math.round(w * 0.35), y: 0, w: Math.round(w * 0.65), h: Math.round(h * 0.65) },
         { x: 0, y: Math.round(h * 0.35), w: Math.round(w * 0.65), h: Math.round(h * 0.65) },
         { x: Math.round(w * 0.35), y: Math.round(h * 0.35), w: Math.round(w * 0.65), h: Math.round(h * 0.65) }
       ];
@@ -1791,19 +1844,20 @@
       return '';
     }
 
-    function drawVideoCropToCanvas(video, targetSize = 960, zoomCrop = false) {
+    function drawVideoCropToCanvas(video, targetSize = 1100, cropMode = 'full') {
       const vw = video.videoWidth, vh = video.videoHeight;
       let sx = 0, sy = 0, sw = vw, sh = vh;
-      if (zoomCrop) {
-        sw = Math.round(vw * 0.72);
-        sh = Math.round(vh * 0.72);
-        sx = Math.round((vw - sw) / 2);
-        sy = Math.round((vh - sh) / 2);
+      if (cropMode === 'center') {
+        sw = Math.round(vw * 0.68); sh = Math.round(vh * 0.68);
+        sx = Math.round((vw - sw) / 2); sy = Math.round((vh - sh) / 2);
+      } else if (cropMode === 'topRight') {
+        sw = Math.round(vw * 0.52); sh = Math.round(vh * 0.52);
+        sx = Math.round(vw * 0.46); sy = Math.round(vh * 0.04);
       }
-      const scale = Math.min(targetSize / sw, targetSize / sh, 1.6);
+      const scale = Math.min(targetSize / sw, targetSize / sh, 2.2);
       const c = document.createElement('canvas');
-      c.width = Math.max(320, Math.round(sw * scale));
-      c.height = Math.max(320, Math.round(sh * scale));
+      c.width = Math.max(400, Math.round(sw * scale));
+      c.height = Math.max(400, Math.round(sh * scale));
       c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
       return c;
     }
@@ -1814,8 +1868,9 @@
       const v = document.getElementById('camVideo');
       if (v?.readyState >= 2 && v.videoWidth) {
         scanFrameTick++;
-        const c = drawVideoCropToCanvas(v, 880, scanFrameTick % 2 === 1);
-        const qr = await decodeQrRobust(c, { deep: false });
+        const modes = ['topRight', 'center', 'full'];
+        const c = drawVideoCropToCanvas(v, 1080, modes[scanFrameTick % modes.length]);
+        const qr = await decodeQrRobust(c, { deep: scanFrameTick % 6 === 0 });
         if (qr) {
           isScanning = false;
           parseCccdData(qr);
