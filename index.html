@@ -31,7 +31,7 @@
     body {
       min-height: 100vh;
       color: #0f172a;
-      padding: 8px 12px 76px;
+      padding: 8px 12px 20px;
       font-size: 12px;
       background:
         radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.22), transparent 42%),
@@ -155,12 +155,24 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      background: #ffffff;
+      background: linear-gradient(125deg, #e7efe8 0%, #f1efe6 55%, #e3ece7 100%);
       padding: 10px 16px;
       border-radius: 14px;
-      border: 1.5px solid #dbeafe;
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+      border: 1.5px solid #b7cbbd;
+      box-shadow: 0 4px 12px rgba(27, 67, 50, 0.08);
       margin-bottom: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+    header.camp-banner::after {
+      content: "🌲  ⛺  🌿  🔥  🌲";
+      position: absolute;
+      right: 14px;
+      bottom: -4px;
+      font-size: 1.15rem;
+      opacity: 0.14;
+      pointer-events: none;
+      letter-spacing: 6px;
     }
     .brand-title {
       display: flex;
@@ -169,7 +181,7 @@
       flex-wrap: wrap;
       font-size: 1.41rem;
       font-weight: 900;
-      color: #1e3a8a;
+      color: #1f4d3a;
       letter-spacing: -0.01em;
     }
     .camp-icon { font-size: 2.48rem; line-height: 1; filter: drop-shadow(0 3px 6px rgba(15,23,42,0.2)); }
@@ -177,8 +189,8 @@
       font-size: 0.76rem;
       color: #1e3a8a;
       font-weight: 700;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
+      background: rgba(255, 252, 245, 0.85);
+      border: 1px solid #c5d6c9;
       padding: 2px 9px;
       border-radius: 999px;
     }
@@ -349,11 +361,11 @@
     body.modal-open .mobile-quickbar { display: none !important; }
 
     @media (max-width: 700px) {
-      body { padding: 4px 6px 72px; font-size: 13px; }
+      body { padding: 4px 6px 18px; font-size: 13px; }
       .compact-toolbar { display: flex; flex-direction: column; gap: 5px; }
       .compact-toolbar input#mainSearch { grid-column: 1 / -1; min-height: 38px; }
       .admin-feature-grid { grid-template-columns: repeat(2, 1fr); }
-      .mobile-quickbar { display: flex; }
+      .mobile-quickbar { display: none !important; }
       .mobile-quickbar button { flex: 1; min-height: 44px; border: 0; border-radius: 8px; font-weight: 800; font-size: 0.72rem; color: #fff; }
       .mobile-quickbar .scan { background: #16a34a; }
       .mobile-quickbar .search { background: #1d4ed8; }
@@ -447,13 +459,7 @@
 <body>
   <div id="offlineToast"></div>
 
-  <div class="mobile-quickbar no-print">
-    <button class="scan" onclick="openGlobalScanner()">Quét</button>
-    <button class="search" onclick="document.getElementById('mainSearch').focus(); window.scrollTo({top:0,behavior:'smooth'});">Tìm</button>
-    <button class="import" onclick="openImportModal()">Nhập</button>
-    <button class="layout" onclick="openLayoutModal()">Dãy/Phòng</button>
-  </div>
-</div>
+
 
   <!-- Banner tiêu đề LÁN TRẠI LÀNG VÂN -->
   <div class="sticky-top-shell no-print" id="stickyTopShell">
@@ -1320,14 +1326,13 @@
 
     function startLongPress(key) {
       isLongPressTriggered = false; activeLongPressRoomKey = key;
-      toast('Giữ 5 giây để mở ghi chú phòng...');
       longPressTimer = setTimeout(() => {
         isLongPressTriggered = true;
         const r = db[key]; if (!r) return;
         document.getElementById('noteModalRoomTitle').textContent = `Ghi chú: ${r.rowName} · ${getRoomLabel(r)}`;
         document.getElementById('txtQuickRoomNote').value = r.customNote || '';
         openModal('roomNoteModal');
-      }, 5000);
+      }, 3000);
     }
     function cancelLongPress() { clearTimeout(longPressTimer); }
     function handleRoomClick(key) { if (isLongPressTriggered) { isLongPressTriggered = false; return; } openRoomModal(key); }
