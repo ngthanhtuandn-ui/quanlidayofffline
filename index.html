@@ -1869,7 +1869,7 @@
         if (qr) {
           isScanning = false;
           parseCccdData(qr);
-          document.getElementById('camStatusMsg').textContent = 'Đã nhận QR CCCD';
+          document.getElementById('camStatusMsg').textContent = 'Đã nhận QR CCCD (Họ tên, CCCD, Ngày sinh, Địa chỉ)';
           toast('Đã quét thành công QR CCCD');
           return;
         }
@@ -1885,7 +1885,7 @@
       if (qr) {
         isScanning = false;
         parseCccdData(qr);
-        document.getElementById('camStatusMsg').textContent = 'Đã nhận QR CCCD';
+        document.getElementById('camStatusMsg').textContent = 'Đã nhận QR CCCD (Họ tên, CCCD, Ngày sinh, Địa chỉ)';
         toast('Đã đọc được QR CCCD');
       } else {
         document.getElementById('camStatusMsg').textContent = 'Chưa đọc được QR — thử đưa gần hơn hoặc Tải Ảnh';
@@ -1909,7 +1909,7 @@
           if (qr) {
             isScanning = false;
             parseCccdData(qr);
-            document.getElementById('camStatusMsg').textContent = 'Đã đọc QR từ ảnh CCCD';
+            document.getElementById('camStatusMsg').textContent = 'Đã đọc QR + Địa chỉ từ ảnh CCCD';
             toast('Đã nhận thông tin từ ảnh CCCD');
           } else {
             document.getElementById('camStatusMsg').textContent = 'Ảnh QR quá mờ, hãy chụp rõ hơn hoặc nhập tay';
@@ -1926,17 +1926,63 @@
       img.src = url;
       input.value = '';
     }
+    function formatCccdAddress(addrRaw) {
+      const raw = String(addrRaw || '').trim();
+      if (!raw) return '';
+      const parts = raw
+        .split(',')
+        .map(s => s.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+      const deduped = [];
+      for (const part of parts) {
+        const key = part.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (!deduped.some(x => x.key === key)) {
+          deduped.push({ text: part, key });
+        }
+      }
+      return deduped.map(x => x.text).join(', ');
+    }
+
+    function extractCccdAddressFromParts(parts, hasOldIdField) {
+      // Chuẩn QR CCCD Việt Nam:
+      // 6+ trường: SoCCCD | SoCMND (tùy bản) | HoTen | NgaySinh | GioiTinh | DiaChi | NgayCap
+      const candidates = [];
+      if (hasOldIdField) {
+        if (parts[5]) candidates.push(parts[5]);
+        if (parts[6] && !/^\d{6,8}$/.test(parts[6].replace(/\D/g, ''))) candidates.push(parts[6]);
+      } else {
+        if (parts[5]) candidates.push(parts[5]);
+        if (parts[4] && !/[\d/.-]{6,10}/.test(parts[4]) && !/^(nam|nữ|nu|m|f)$/i.test(parts[4])) {
+          candidates.push(parts[4]);
+        }
+      }
+      for (const c of candidates) {
+        const cleaned = formatCccdAddress(c);
+        if (cleaned && !/^\d{6,8}$/.test(cleaned.replace(/\D/g, ''))) {
+          return cleaned;
+        }
+      }
+      // Dự phòng: tìm trường chứa từ khóa địa giới hành chính Việt Nam
+      const addrKeywords = /(xã|phường|thị trấn|quận|huyện|thị xã|tỉnh|thành phố|tp\.?|q\.?|p\.?|ấp|thôn|tổ)/i;
+      const hit = parts.slice(4).find(s => addrKeywords.test(s) && !/^\d{6,8}$/.test(s.replace(/\D/g, '')));
+      return hit ? formatCccdAddress(hit) : '';
+    }
+
     function parseCccdData(raw) {
       const p = String(raw||'').trim().split('|').map(s => s.trim());
       if (p.length < 4) return;
       document.getElementById('gIdCard').value = normalizeIdCard(p[0]);
       const isDate = v => /^\d{6,8}$/.test(String(v||'').replace(/\D/g,''));
-      const name = (p.length >= 7 && !isDate(p[1])) ? p[2] : p[1];
-      const dob = (p.length >= 7 && !isDate(p[1])) ? p[3] : p[2];
-      const gen = (p.length >= 7 && !isDate(p[1])) ? p[4] : p[3];
+      const hasOldIdField = p.length >= 7 && !isDate(p[1]);
+      const name = hasOldIdField ? p[2] : p[1];
+      const dob = hasOldIdField ? p[3] : p[2];
+      const gen = hasOldIdField ? p[4] : p[3];
+      const addr = extractCccdAddressFromParts(p, hasOldIdField);
       if (name) document.getElementById('gName').value = name.toLocaleUpperCase('vi-VN');
       if (dob) { const d = dob.replace(/\D/g,''); document.getElementById('gDob').value = d.length===8 ? `${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4,8)}` : dob; }
       if (gen) document.getElementById('gGender').value = /nữ|nu|f/i.test(gen) ? 'Nữ' : 'Nam';
+      const addrInput = document.getElementById('gAddress');
+      if (addrInput && addr) addrInput.value = addr;
     }
     function saveQuickScanWorker() {
       const r = db[document.getElementById('gTargetRoom').value];
