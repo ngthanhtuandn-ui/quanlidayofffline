@@ -167,12 +167,12 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
-      font-size: 1.28rem;
+      font-size: 1.41rem;
       font-weight: 900;
       color: #1e3a8a;
       letter-spacing: -0.01em;
     }
-    .camp-icon { font-size: 2.25rem; line-height: 1; filter: drop-shadow(0 3px 6px rgba(15,23,42,0.2)); }
+    .camp-icon { font-size: 2.48rem; line-height: 1; filter: drop-shadow(0 3px 6px rgba(15,23,42,0.2)); }
     .capacity-info {
       font-size: 0.76rem;
       color: #1e3a8a;
@@ -350,7 +350,7 @@
 
     @media (max-width: 700px) {
       body { padding: 4px 6px 72px; font-size: 13px; }
-      .compact-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+      .compact-toolbar { display: flex; flex-direction: column; gap: 5px; }
       .compact-toolbar input#mainSearch { grid-column: 1 / -1; min-height: 38px; }
       .admin-feature-grid { grid-template-columns: repeat(2, 1fr); }
       .mobile-quickbar { display: flex; }
@@ -377,6 +377,65 @@
       .room-title { font-size: 0.78rem !important; }
     }
 
+
+    .sticky-top-shell {
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      background: rgba(238, 244, 249, 0.96);
+      backdrop-filter: blur(8px);
+      padding-top: 2px;
+      padding-bottom: 4px;
+    }
+    .toolbar-row-actions {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+    .toolbar-row-actions .btn {
+      flex: 1;
+      justify-content: center;
+      min-height: 36px;
+    }
+    .toolbar-row-filters {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      align-items: center;
+    }
+    .toolbar-row-filters select {
+      flex: 1;
+      min-width: 0;
+      min-height: 36px;
+    }
+    .toolbar-row-filters input#mainSearch {
+      flex: 1.1;
+      min-width: 0 !important;
+      min-height: 36px;
+    }
+    /* Màu sắc nhẹ nhàng cho các tab */
+    .btn-scan { background: #dcfce7 !important; color: #166534 !important; border: 1px solid #86efac !important; }
+    .btn-import { background: #fef3c7 !important; color: #92400e !important; border: 1px solid #fcd34d !important; }
+    .btn-export { background: #e2e8f0 !important; color: #1e293b !important; border: 1px solid #cbd5e1 !important; }
+    .btn-layout { background: #dbeafe !important; color: #1e40af !important; border: 1px solid #93c5fd !important; }
+    header.camp-banner .btn[onclick*="openAdminPanelClick"] {
+      background: #f1f5f9 !important;
+      color: #334155 !important;
+      border: 1px solid #cbd5e1 !important;
+    }
+    .compact-toolbar select, .compact-toolbar input#mainSearch {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    .mobile-quickbar {
+      background: rgba(255, 255, 255, 0.96) !important;
+    }
+    .mobile-quickbar .scan { background: #dcfce7 !important; color: #166534 !important; border: 1px solid #86efac !important; }
+    .mobile-quickbar .search { background: #dbeafe !important; color: #1e40af !important; border: 1px solid #93c5fd !important; }
+    .mobile-quickbar .import { background: #fef3c7 !important; color: #92400e !important; border: 1px solid #fcd34d !important; }
+    .mobile-quickbar .layout { background: #e2e8f0 !important; color: #1e293b !important; border: 1px solid #cbd5e1 !important; }
+
     @media print {
       body * { visibility: hidden; }
       .no-print { display: none !important; }
@@ -394,20 +453,11 @@
     <button class="import" onclick="openImportModal()">Nhập</button>
     <button class="layout" onclick="openLayoutModal()">Dãy/Phòng</button>
   </div>
-
-    <div class="greeting-right">
-      <button type="button" class="greeting-weather-pill" id="btnWeatherCycle" onclick="cycleWeatherMode()" title="Chạm để đổi trạng thái thời tiết (hoặc GPS tự động)">
-        <span id="lblWeatherLocation">Đà Nẵng</span> · <span id="lblWeatherText">Đang tải...</span>
-      </button>
-      <div class="weather-anim-wrap" id="weatherAnimWrap" onclick="cycleWeatherMode()" title="Icon thời tiết động theo GPS & buổi">
-        <span class="greeting-weather-icon period-day" id="lblWeatherIcon">☀️</span>
-        <span class="weather-period-badge" id="lblPeriodBadge">SÁNG</span>
-      </div>
-    </div>
-  </div>
+</div>
 
   <!-- Banner tiêu đề LÁN TRẠI LÀNG VÂN -->
-  <header class="camp-banner no-print">
+  <div class="sticky-top-shell no-print" id="stickyTopShell">
+  <header class="camp-banner">
     <div class="brand-title">
       <span class="camp-icon" aria-hidden="true">🏕️</span>
       <span>LÁN TRẠI LÀNG VÂN</span>
@@ -435,25 +485,30 @@
 
   <div class="toolbar-container no-print">
     <div class="compact-toolbar">
-      <button class="btn btn-scan" onclick="openGlobalScanner()">Quét CCCD</button>
-      <select id="selRowFilter" onchange="renderRooms()" style="min-width:155px;font-weight:700;">
-        <option value="ALL">Tất cả Dãy</option>
-      </select>
-      <select id="selRoomStatusFilter" onchange="renderRooms()" style="min-width:140px;font-weight:600;">
-        <option value="ALL">Tất cả trạng thái</option>
-        <option value="DIRTY">Đang chờ xử lí (Vệ sinh / Hỏng)</option>
-        <option value="PINK">Phòng biến động</option>
-        <option value="FULL">Phòng đầy</option>
-        <option value="AVAILABLE">Phòng còn chỗ</option>
-        <option value="DAMAGE">Phòng báo hỏng</option>
-      </select>
-      <input type="text" id="mainSearch" placeholder="Tìm tên phòng, tên CN, CCCD, Mã NV, SĐT, Dãy..." oninput="handleSearch(this.value)">
-      <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display:none;" onchange="handleExcelUpload(event)">
-      <button class="btn btn-import" onclick="openImportModal()">Nhập Excel</button>
-      <button class="btn btn-export" onclick="exportDataExcel()">Xuất Excel</button>
+      <div class="toolbar-row-actions">
+        <button class="btn btn-scan" onclick="openGlobalScanner()">Quét CCCD</button>
+        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display:none;" onchange="handleExcelUpload(event)">
+        <button class="btn btn-import" onclick="openImportModal()">Nhập Excel</button>
+        <button class="btn btn-export" onclick="exportDataExcel()">Xuất Excel</button>
+      </div>
+      <div class="toolbar-row-filters">
+        <select id="selRoomStatusFilter" onchange="renderRooms()" style="font-weight:600;">
+          <option value="ALL">Tất cả trạng thái</option>
+          <option value="DIRTY">Đang chờ xử lí (Vệ sinh / Hỏng)</option>
+          <option value="PINK">Phòng biến động</option>
+          <option value="FULL">Phòng đầy</option>
+          <option value="AVAILABLE">Phòng còn chỗ</option>
+          <option value="DAMAGE">Phòng báo hỏng</option>
+        </select>
+        <select id="selRowFilter" onchange="renderRooms()" style="font-weight:700;">
+          <option value="ALL">Tất cả Dãy</option>
+        </select>
+        <input type="text" id="mainSearch" placeholder="Tìm..." oninput="handleSearch(this.value)">
+      </div>
     </div>
   </div>
 
+  </div>
   <div id="roomGridContainer" class="no-print"></div>
 
   <!-- MODAL CẤU HÌNH DÃY / PHÒNG -->
@@ -1265,13 +1320,14 @@
 
     function startLongPress(key) {
       isLongPressTriggered = false; activeLongPressRoomKey = key;
+      toast('Giữ 5 giây để mở ghi chú phòng...');
       longPressTimer = setTimeout(() => {
         isLongPressTriggered = true;
         const r = db[key]; if (!r) return;
         document.getElementById('noteModalRoomTitle').textContent = `Ghi chú: ${r.rowName} · ${getRoomLabel(r)}`;
         document.getElementById('txtQuickRoomNote').value = r.customNote || '';
         openModal('roomNoteModal');
-      }, 550);
+      }, 5000);
     }
     function cancelLongPress() { clearTimeout(longPressTimer); }
     function handleRoomClick(key) { if (isLongPressTriggered) { isLongPressTriggered = false; return; } openRoomModal(key); }
@@ -1706,7 +1762,7 @@
     window.addEventListener('DOMContentLoaded', async () => {
       updateDateTimeClock();
       setInterval(updateDateTimeClock, 60000);
-      startContinuousGpsWeather();
+      /* GPS weather banner removed per user request */
       await loadAppState();
       populateFiltersAndSelects();
       renderRooms();
